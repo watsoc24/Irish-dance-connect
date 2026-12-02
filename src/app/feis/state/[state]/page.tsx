@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { findState, stateMatches, statesWithCounts } from "@/lib/states";
+import { FeisRegistrationStatus } from "@/components/feis-registration-status";
 
 function formatRange(start: string, end: string) {
   const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
@@ -21,6 +22,9 @@ type FeisRow = {
   region: string | null;
   country: string | null;
   registration_url: string;
+  registration_closes_on: string | null;
+  registration_status: string | null;
+  dancer_cap: number | null;
 };
 
 async function feiseannaInState(stateSlug: string) {
@@ -30,7 +34,7 @@ async function feiseannaInState(stateSlug: string) {
   const today = new Date().toISOString().slice(0, 10);
   const { data } = await supabase
     .from("feis_events")
-    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url")
+    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, registration_closes_on, registration_status, dancer_cap")
     .eq("status", "published")
     .gte("ends_on", today)
     .order("starts_on")
@@ -90,6 +94,7 @@ export default async function FeisByStatePage({ params }: PageProps<"/feis/state
               <p className="text-sm text-gray-600">
                 {[e.venue_name, e.city, e.region, e.country].filter(Boolean).join(", ")}
               </p>
+              <FeisRegistrationStatus feis={e} />
               <a
                 href={e.registration_url}
                 target="_blank"

@@ -7,6 +7,7 @@ import { IDTANA_REGIONS, findRegion, regionMatches } from "@/lib/idtana-regions"
 import { SITE_URL } from "@/lib/site";
 import { statesWithCounts } from "@/lib/states";
 import { JsonLd } from "@/components/json-ld";
+import { FeisRegistrationStatus } from "@/components/feis-registration-status";
 
 export const metadata: Metadata = {
   title: "Feis Calendar: Upcoming Irish Dance Competitions",
@@ -42,7 +43,7 @@ export default async function FeisPage({ searchParams }: PageProps<"/feis">) {
 
   let query = supabase
     .from("feis_events")
-    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, schools(name, slug)")
+    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, registration_closes_on, registration_status, dancer_cap, schools(name, slug)")
     .eq("status", "published")
     .gte("ends_on", today)
     .order("starts_on")
@@ -179,6 +180,7 @@ export default async function FeisPage({ searchParams }: PageProps<"/feis">) {
                     </Link>
                   </p>
                 ) : null}
+                <FeisRegistrationStatus feis={e} />
                 <a href={e.registration_url} target="_blank" rel="noopener noreferrer nofollow" className="btn-secondary mt-2 w-full">
                   Register on organizer&apos;s site ↗
                 </a>

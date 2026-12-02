@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { JsonLd } from "@/components/json-ld";
+import { FeisRegistrationStatus } from "@/components/feis-registration-status";
 import { SITE_URL } from "@/lib/site";
 import { stateOf } from "@/lib/states";
 
@@ -23,6 +24,9 @@ type FeisRow = {
   region: string | null;
   country: string | null;
   registration_url: string;
+  registration_closes_on: string | null;
+  registration_status: string | null;
+  dancer_cap: number | null;
   schools: { name: string; slug: string } | { name: string; slug: string }[] | null;
 };
 
@@ -31,7 +35,7 @@ async function getFeis(id: string): Promise<FeisRow | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("feis_events")
-    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, schools(name, slug)")
+    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, registration_closes_on, registration_status, dancer_cap, schools(name, slug)")
     .eq("id", id)
     .eq("status", "published")
     .maybeSingle();
@@ -74,7 +78,7 @@ export default async function FeisDetailPage({ params }: PageProps<"/feis/[id]">
     const supabase = await createClient();
     const { data } = await supabase
       .from("feis_events")
-      .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, schools(name, slug)")
+      .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, registration_closes_on, registration_status, dancer_cap, schools(name, slug)")
       .eq("status", "published")
       .gte("ends_on", today)
       .neq("id", feis.id)
@@ -146,6 +150,7 @@ export default async function FeisDetailPage({ params }: PageProps<"/feis/[id]">
         </p>
       ) : (
         <>
+          <FeisRegistrationStatus feis={feis} />
           <a href={feis.registration_url} target="_blank" rel="noopener noreferrer nofollow" className="btn w-full">
             Register on organizer&apos;s site ↗
           </a>
@@ -179,6 +184,7 @@ export default async function FeisDetailPage({ params }: PageProps<"/feis/[id]">
                   </Link>
                 </p>
                 <p className="text-sm text-gray-600">{placeOf(e)}</p>
+                <FeisRegistrationStatus feis={e} />
               </li>
             ))}
           </ul>
