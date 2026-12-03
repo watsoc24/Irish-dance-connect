@@ -3,6 +3,7 @@ import Link from "next/link";
 import { env } from "@/lib/env";
 import { SITE_URL } from "@/lib/site";
 import { JsonLd } from "@/components/json-ld";
+import { FeaturedVendorSlot } from "@/components/featured-vendor";
 
 export const metadata: Metadata = {
   description:
@@ -106,6 +107,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           </li>
         ))}
       </ul>
+      <FeaturedVendorSlot />
       <section className="card text-sm text-ink/80">
         <h2 className="mb-1 font-semibold text-ink">Built with dancers&apos; privacy in mind</h2>
         <p>

@@ -4,17 +4,22 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/action-form";
 import { TextArea, TextField } from "@/components/fields";
 import { FeisFields } from "@/app/feis/feis-fields";
-import { adminAddFeis, adminAddSchool, removeListing, resolveReport, reviewClaim, setFeisStatus } from "./actions";
+import { adminAddFeis, adminAddSchool, removeListing, resolveReport, reviewClaim, reviewVendorClaim, setFeisStatus } from "./actions";
 
 export const metadata = { title: "Admin" };
 
 export default async function AdminPage() {
   await requirePlatformAdmin();
   const supabase = await createClient();
-  const [{ data: claims }, { data: events }, { data: reports }] = await Promise.all([
+  const [{ data: claims }, { data: vendorClaims }, { data: events }, { data: reports }] = await Promise.all([
     supabase
       .from("school_claims")
       .select("id, school_id, proposed_name, proposed_city, proposed_region, proposed_website, claimant_title, contact_email, evidence, created_at, schools(name, website_url)")
+      .eq("status", "pending")
+      .order("created_at"),
+    supabase
+      .from("vendor_claims")
+      .select("id, vendor_slug, vendor_name, contact_name, contact_email, relationship, note, created_at")
       .eq("status", "pending")
       .order("created_at"),
     supabase
@@ -57,6 +62,36 @@ export default async function AdminPage() {
             </div>
           );
         })}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Vendor claims ({vendorClaims?.length ?? 0})</h2>
+        <p className="text-sm text-gray-600">
+          Verify independently: email the address shown on the business&apos;s official website (not the address in
+          the claim). Approving only records the claim; afterwards the profile is marked as claimed by hand in the
+          vendor directory data, and Featured is assigned the same way if the vendor asks for it.
+        </p>
+        {(vendorClaims ?? []).map((c) => (
+          <div key={c.id} className="card space-y-2 text-sm">
+            <p className="font-semibold">
+              <Link href={`/vendors/${c.vendor_slug}`} className="link">
+                {c.vendor_name}
+              </Link>
+            </p>
+            <p>
+              Claimant: {c.contact_name} · {c.relationship} · {c.contact_email}
+            </p>
+            {c.note ? <p className="whitespace-pre-line text-gray-700">{c.note}</p> : null}
+            <div className="grid grid-cols-2 gap-2">
+              <ActionForm action={reviewVendorClaim.bind(null, c.id, true)} submitLabel="Approve" className="space-y-2">
+                <TextField label="Note" name="note" maxLength={500} />
+              </ActionForm>
+              <ActionForm action={reviewVendorClaim.bind(null, c.id, false)} submitLabel="Reject" buttonClassName="btn-danger w-full" className="space-y-2">
+                <TextField label="Reason" name="note" maxLength={500} />
+              </ActionForm>
+            </div>
+          </div>
+        ))}
       </section>
 
       <section className="space-y-3">

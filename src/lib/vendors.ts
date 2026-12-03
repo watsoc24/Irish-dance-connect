@@ -64,6 +64,18 @@ export interface Vendor {
   website: string;
   /** Instagram handle without the @, if the business links it publicly. */
   instagram?: string;
+  /**
+   * True once the business has claimed this profile and the claim was
+   * approved. Set by hand here after an approved vendor claim; the claim
+   * flow itself never sets it.
+   */
+  claimed?: boolean;
+  /**
+   * The business has asked for, and been assigned, Featured placement.
+   * This only takes effect while claimed is also true: see
+   * getFeaturedVendors. Set by hand here, never for an unclaimed profile.
+   */
+  featured?: boolean;
 }
 
 export const VENDORS: Vendor[] = [
@@ -298,4 +310,42 @@ export const VENDORS: Vendor[] = [
 
 export function getVendor(slug: string): Vendor | undefined {
   return VENDORS.find((v) => v.slug === slug);
+}
+
+/**
+ * The Featured gate. A vendor counts as featured only when its profile has
+ * been claimed AND it has been assigned Featured. Every surface that shows
+ * Featured placement (directory order and badge, profile badge, the
+ * homepage and marketplace rotating slots) must go through these helpers,
+ * so an unclaimed profile can never appear as featured, whatever its
+ * featured flag says.
+ */
+export function isFeaturedVendor(vendor: Vendor): boolean {
+  return vendor.claimed === true && vendor.featured === true;
+}
+
+/** The vendors eligible for Featured placement, in directory order. */
+export function getFeaturedVendors(list: Vendor[] = VENDORS): Vendor[] {
+  return list.filter(isFeaturedVendor);
+}
+
+/**
+ * Stable ordering with gated featured vendors first; every other vendor
+ * keeps its relative order.
+ */
+export function orderFeaturedFirst(list: Vendor[]): Vendor[] {
+  if (!list.some(isFeaturedVendor)) return [...list];
+  return [...list.filter(isFeaturedVendor), ...list.filter((v) => !isFeaturedVendor(v))];
+}
+
+/**
+ * The vendor in today's rotating Featured slot, or null when no vendor is
+ * currently featured. Deterministic: the same vendor all day (UTC),
+ * advancing one place per day, so every visitor sees the same rotation.
+ */
+export function rotatingFeaturedVendor(list: Vendor[] = VENDORS, now: Date = new Date()): Vendor | null {
+  const featured = getFeaturedVendors(list);
+  if (!featured.length) return null;
+  const day = Math.floor(now.getTime() / 86_400_000);
+  return featured[day % featured.length];
 }

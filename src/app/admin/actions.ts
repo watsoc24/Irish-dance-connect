@@ -21,6 +21,21 @@ export async function reviewClaim(claimId: string, approve: boolean, _: FormStat
   return { ok: true, message: approve ? "Approved." : "Rejected." };
 }
 
+export async function reviewVendorClaim(claimId: string, approve: boolean, _: FormState, formData: FormData): Promise<FormState> {
+  await requirePlatformAdmin();
+  if (!uuidSchema.safeParse(claimId).success) return { error: "Not found." };
+  const note = reviewNoteSchema.safeParse(formData.get("note") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("review_vendor_claim", {
+    p_claim: claimId,
+    p_approve: approve,
+    p_note: note.success ? note.data : null,
+  });
+  if (error) return dbError(error);
+  revalidatePath("/admin");
+  return { ok: true, message: approve ? "Approved." : "Rejected." };
+}
+
 export async function setFeisStatus(eventId: string, status: "published" | "rejected"): Promise<FormState> {
   await requirePlatformAdmin();
   if (!uuidSchema.safeParse(eventId).success) return { error: "Not found." };

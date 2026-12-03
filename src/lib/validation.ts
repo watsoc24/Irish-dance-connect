@@ -175,6 +175,15 @@ export const claimSchema = z
     error: "Enter the school's name.",
   });
 
+/** Vendor profile claim. The slug is checked against the directory in the action. */
+export const vendorClaimSchema = z.object({
+  vendorSlug: text("Business", 1, 140),
+  contactName: text("Contact name", 2, 120),
+  contactEmail: email,
+  relationship: text("Your relationship to the business", 2, 80),
+  note: optionalText("Note", 1000),
+});
+
 export const schoolEditSchema = z.object({
   city: optionalText("City", 80),
   region: optionalText("State / region", 80),

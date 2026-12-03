@@ -7,6 +7,7 @@ import { CATEGORIES, categoryLabel, conditionLabel, searchTerm } from "@/lib/val
 import { formatMoney } from "@/lib/money";
 import { env } from "@/lib/env";
 import { MarketplaceComingSoon } from "@/components/marketplace-coming-soon";
+import { FeaturedVendorSlot } from "@/components/featured-vendor";
 
 export const metadata: Metadata = {
   title: "Used Irish Dance Dresses & Gear Marketplace",
@@ -48,6 +49,7 @@ export default async function MarketplacePage({ searchParams }: PageProps<"/mark
         </Link>
       </div>
       {!env.stripeConfigured ? <MarketplaceComingSoon /> : null}
+      <FeaturedVendorSlot />
       <form className="flex gap-2" role="search">
         <input name="q" defaultValue={q} placeholder="Search titles" className="input" maxLength={60} aria-label="Search titles" />
         <select name="category" defaultValue={category} className="input max-w-40" aria-label="Category">

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { VENDORS, getVendor, vendorCategoryName } from "@/lib/vendors";
+import { VENDORS, getVendor, isFeaturedVendor, vendorCategoryName } from "@/lib/vendors";
+import { FeaturedBadge } from "@/components/featured-vendor";
 
 export function generateStaticParams() {
   return VENDORS.map((v) => ({ slug: v.slug }));
@@ -18,19 +19,28 @@ export async function generateMetadata({ params }: PageProps<"/vendors/[slug]">)
   };
 }
 
-export default async function VendorPage({ params }: PageProps<"/vendors/[slug]">) {
+export default async function VendorPage({ params, searchParams }: PageProps<"/vendors/[slug]">) {
   const { slug } = await params;
   if (!/^[a-z0-9-]{1,140}$/.test(slug)) notFound();
   const vendor = getVendor(slug);
   if (!vendor) notFound();
+  const { claimed } = await searchParams;
 
   return (
     <div className="space-y-4">
       <Link href="/vendors" className="link">
         &larr; Back to vendor directory
       </Link>
+      {claimed ? (
+        <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
+          Claim submitted. We&apos;ll contact you at the email you gave us.
+        </p>
+      ) : null}
       <div>
-        <h1 className="page-title">{vendor.name}</h1>
+        <h1 className="page-title flex flex-wrap items-center gap-2">
+          {vendor.name}
+          {isFeaturedVendor(vendor) ? <FeaturedBadge /> : null}
+        </h1>
         <p className="text-gray-600">
           {vendorCategoryName(vendor.category)} · {vendor.location}
         </p>
@@ -70,6 +80,11 @@ export default async function VendorPage({ params }: PageProps<"/vendors/[slug]"
         sales. To order, ask about prices or book a fitting, contact {vendor.name} directly through their own
         website. Every order goes through the maker.
       </p>
+      {!vendor.claimed ? (
+        <Link href={`/vendors/claim?vendor=${vendor.slug}`} className="btn-secondary w-full">
+          Is this your business? Claim this profile
+        </Link>
+      ) : null}
     </div>
   );
 }
