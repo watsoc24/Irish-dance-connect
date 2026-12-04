@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="248" height="56" viewBox="0 0 248 56" role="img" aria-label="Listed on Irish Dance Connect">
+  <rect x="1" y="1" width="246" height="54" rx="10" fill="#fffdf7" stroke="#0a5c36" stroke-width="2"/>
+  <circle cx="26" cy="28" r="10" fill="none" stroke="#b97f06" stroke-width="2"/>
+  <circle cx="26" cy="28" r="3.5" fill="#0a5c36"/>
+  <text x="46" y="24" font-family="Georgia, 'Times New Roman', serif" font-size="10" letter-spacing="2" fill="#5f6b62">LISTED ON</text>
+  <text x="46" y="43" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="bold" fill="#0a5c36">Irish Dance Connect</text>
+</svg>

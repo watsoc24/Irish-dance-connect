@@ -185,6 +185,7 @@ export const vendorClaimSchema = z.object({
 });
 
 export const schoolEditSchema = z.object({
+  streetAddress: optionalText("Street address", 200),
   city: optionalText("City", 80),
   region: optionalText("State / region", 80),
   country: optionalText("Country", 56),
@@ -199,6 +200,119 @@ export const schoolEditSchema = z.object({
 });
 
 export const adminSchoolSchema = schoolEditSchema.extend({ name: text("Name", 2, 120) });
+
+/** How a claimed school runs a first class for a new dancer. */
+export const TRIAL_TYPES = [
+  ["free_class", "Free trial class"],
+  ["paid_trial", "Paid trial"],
+  ["observe_only", "Observe only"],
+] as const;
+export const trialTypeLabel = (v: string | null) => TRIAL_TYPES.find(([k]) => k === v)?.[1] ?? null;
+
+const optionalAge = (label: string, min: number, max: number) =>
+  z
+    .string()
+    .optional()
+    .transform((s) => (s ? clean(s) : ""))
+    .transform((s) => (s === "" ? null : Number(s)))
+    .pipe(
+      z
+        .number({ error: `${label} must be a number.` })
+        .int({ error: `${label} must be a whole number.` })
+        .min(min, { error: `${label} must be at least ${min}.` })
+        .max(max, { error: `${label} must be at most ${max}.` })
+        .nullable(),
+    );
+
+const yesNoUnset = z
+  .string()
+  .optional()
+  .transform((s) => (s === "yes" ? true : s === "no" ? false : null));
+
+/**
+ * The claim build fields a claimed school controls (Layer 2): basics the
+ * first edit form predates (phone, hours), beginner and trial details,
+ * levels, ages, schedule, pricing, and the reviews link.
+ * Bounds mirror the checks in migration 20261204000000_school_claim_build.
+ */
+export const schoolProfileSchema = z.object({
+  phone: z
+    .string()
+    .optional()
+    .transform((s) => (s ? clean(s) : ""))
+    .pipe(z.string().max(40, { error: "Phone must be at most 40 characters." }).regex(/^[\d\s()+.\-]*$/, { error: "Enter a phone number." }))
+    .transform((s) => (s === "" ? null : s)),
+  hoursNote: optionalText("Hours or term note", 300),
+  acceptsBeginners: yesNoUnset,
+  beginnerMinAge: optionalAge("Minimum age", 1, 21),
+  trialType: z
+    .string()
+    .optional()
+    .transform((s) => (s ? s : null))
+    .pipe(z.enum(TRIAL_TYPES.map(([v]) => v) as [string, ...string[]]).nullable()),
+  trialBookingUrl: optionalHttpsUrl("Trial booking link"),
+  agesNote: optionalText("Ages you take", 120),
+  schedulePattern: optionalText("Weekly schedule pattern", 500),
+  pricingNote: optionalText("Pricing line", 200),
+  pricingUrl: optionalHttpsUrl("Fees page link"),
+  reviewsUrl: z
+    .string()
+    .optional()
+    .transform((s) => (s ? clean(s) : ""))
+    .pipe(z.union([z.literal(""), httpsUrl("Google reviews link")]))
+    .refine(
+      (s) => {
+        if (s === "") return true;
+        try {
+          const host = new URL(s).hostname.toLowerCase();
+          return (
+            host === "g.page" ||
+            host === "maps.app.goo.gl" ||
+            host === "google.com" ||
+            host.endsWith(".google.com") ||
+            host === "goo.gl"
+          );
+        } catch {
+          return false;
+        }
+      },
+      { error: "Paste your Google reviews link (it should be a Google address)." },
+    )
+    .transform((s) => (s === "" ? null : s)),
+});
+
+/** Levels taught, read from the form's checkbox group (one value per ticked box). */
+export const levelsTaughtSchema = z
+  .array(z.enum(DANCE_LEVELS.map(([v]) => v) as [string, ...string[]]))
+  .max(DANCE_LEVELS.length)
+  .transform((values) => [...new Set(values)]);
+
+/**
+ * Credentials a claimed school states for team verification. They are
+ * displayed as verified only after the team checks them; editing them
+ * clears the verification (database trigger).
+ */
+export const credentialsSchema = z.object({
+  leadTeachers: optionalText("Lead teachers", 300),
+  tcrg: z
+    .string()
+    .optional()
+    .transform((s) => s === "yes"),
+  adcrg: z
+    .string()
+    .optional()
+    .transform((s) => s === "yes"),
+  tmrf: z
+    .string()
+    .optional()
+    .transform((s) => s === "yes"),
+  clrgRegistered: z
+    .string()
+    .optional()
+    .transform((s) => s === "yes"),
+  regionalBody: optionalText("Regional body", 80),
+  yearsTeaching: optionalAge("Years teaching", 0, 80),
+});
 
 /** Staff-only school choreography item. isPublished comes from a checkbox ("yes" when ticked). */
 export const choreographySchema = z.object({

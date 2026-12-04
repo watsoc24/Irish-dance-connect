@@ -4,14 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/action-form";
 import { TextArea, TextField } from "@/components/fields";
 import { FeisFields } from "@/app/feis/feis-fields";
-import { adminAddFeis, adminAddSchool, removeListing, resolveReport, reviewClaim, reviewVendorClaim, setFeisStatus } from "./actions";
+import { adminAddFeis, adminAddSchool, removeListing, resolveReport, reviewClaim, reviewVendorClaim, setCredentialsVerified, setFeisStatus } from "./actions";
 
 export const metadata = { title: "Admin" };
 
 export default async function AdminPage() {
   await requirePlatformAdmin();
   const supabase = await createClient();
-  const [{ data: claims }, { data: vendorClaims }, { data: events }, { data: reports }] = await Promise.all([
+  const [{ data: claims }, { data: vendorClaims }, { data: credentials }, { data: events }, { data: reports }] = await Promise.all([
     supabase
       .from("school_claims")
       .select("id, school_id, proposed_name, proposed_city, proposed_region, proposed_website, claimant_title, contact_email, evidence, created_at, schools(name, website_url)")
@@ -22,6 +22,13 @@ export default async function AdminPage() {
       .select("id, vendor_slug, vendor_name, contact_name, contact_email, relationship, note, created_at")
       .eq("status", "pending")
       .order("created_at"),
+    // Arrives with migration 20261204000000; before it is applied this
+    // query errors and the section below simply shows none.
+    supabase
+      .from("school_credentials")
+      .select("school_id, lead_teachers, tcrg, adcrg, tmrf, clrg_registered, regional_body, years_teaching, verified_at, updated_at, schools(name, slug)")
+      .order("updated_at")
+      .limit(50),
     supabase
       .from("feis_events")
       .select("id, name, starts_on, ends_on, city, region, country, registration_url, schools(name)")
@@ -92,6 +99,48 @@ export default async function AdminPage() {
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">School credentials ({credentials?.length ?? 0})</h2>
+        <p className="text-sm text-gray-600">
+          Credentials a claimed school has stated. Verify with the school or the governing body before marking them
+          verified; only verified credentials show on the public profile, and any later edit by the school clears
+          the verification automatically.
+        </p>
+        {(credentials ?? []).map((row) => {
+          const s = row.schools as unknown as { name: string; slug: string } | null;
+          const stated = [
+            row.tcrg ? "TCRG" : null,
+            row.adcrg ? "ADCRG" : null,
+            row.tmrf ? "TMRF" : null,
+            row.clrg_registered ? "CLRG registered" : null,
+          ].filter(Boolean);
+          return (
+            <div key={row.school_id} className="card space-y-2 text-sm">
+              <p className="font-semibold">
+                {s ? (
+                  <Link href={`/schools/${s.slug}`} className="link">
+                    {s.name}
+                  </Link>
+                ) : (
+                  "School"
+                )}{" "}
+                · {row.verified_at ? <span className="badge bg-brand-50 text-brand-700">Verified</span> : <span className="badge">Not verified</span>}
+              </p>
+              {row.lead_teachers ? <p>Lead teachers: {row.lead_teachers}</p> : null}
+              {stated.length ? <p>Stated: {stated.join(", ")}</p> : <p>Stated: none of TCRG, ADCRG, TMRF, CLRG registration</p>}
+              {row.regional_body ? <p>Regional body: {row.regional_body}</p> : null}
+              {row.years_teaching != null ? <p>Years teaching: {row.years_teaching}</p> : null}
+              <ActionForm
+                action={setCredentialsVerified.bind(null, row.school_id, !row.verified_at)}
+                submitLabel={row.verified_at ? "Remove verification" : "Mark verified"}
+                buttonClassName={row.verified_at ? "btn-danger w-full" : "btn w-full"}
+                className="space-y-2"
+              />
+            </div>
+          );
+        })}
       </section>
 
       <section className="space-y-3">

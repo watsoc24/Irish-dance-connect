@@ -61,6 +61,7 @@ export default async function FeisByStatePage({ params }: PageProps<"/feis/state
   if (!result) notFound();
   const { state, events, all } = result;
   const others = statesWithCounts(all.map((e) => e.region)).filter((x) => x.state.slug !== state.slug);
+  const latestEnd = events.length ? events.reduce((a, e) => (e.ends_on > a ? e.ends_on : a), events[0].ends_on) : null;
 
   return (
     <div className="space-y-4">
@@ -69,17 +70,27 @@ export default async function FeisByStatePage({ params }: PageProps<"/feis/state
       </Link>
       <div>
         <h1 className="page-title">Irish dance competitions in {state.name}</h1>
-        <p className="text-gray-600">
-          {events.length === 1
-            ? `1 upcoming feis in ${state.name}.`
-            : `${events.length} upcoming feiseanna in ${state.name}.`}{" "}
-          Registration happens on each organizer&apos;s own site; tap a feis for its dates and venue.
-        </p>
-        <p className="mt-1 text-gray-600">
-          <Link href={`/schools/state/${state.slug}`} className="link">
-            Irish dance schools in {state.name}
-          </Link>
-        </p>
+        {events.length ? (
+          <p className="text-gray-600">
+            Upcoming Irish dance competitions in {state.name}: {events.length}{" "}
+            {events.length === 1 ? "feis" : "feiseanna"} listed, from {formatRange(events[0].starts_on, events[0].starts_on)}{" "}
+            to {formatRange(latestEnd as string, latestEnd as string)}.
+            Registration status is shown on each feis where the organizer publishes it. For lessons in {state.name},
+            see{" "}
+            <Link href={`/schools/state/${state.slug}`} className="link">
+              Irish dance schools in {state.name}
+            </Link>
+            .
+          </p>
+        ) : (
+          <p className="text-gray-600">
+            No upcoming feiseanna are listed in {state.name} yet. For lessons in {state.name}, see{" "}
+            <Link href={`/schools/state/${state.slug}`} className="link">
+              Irish dance schools in {state.name}
+            </Link>
+            .
+          </p>
+        )}
       </div>
       {events.length ? (
         <ul className="space-y-3">

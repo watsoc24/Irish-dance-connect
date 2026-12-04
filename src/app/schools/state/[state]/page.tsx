@@ -3,6 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { findState, stateMatches, statesWithCounts } from "@/lib/states";
+import { trialTypeLabel } from "@/lib/validation";
+
+type BeginnerInfo = {
+  accepts_beginners: boolean | null;
+  beginner_min_age: number | null;
+  trial_type: string | null;
+  trial_booking_url: string | null;
+};
 
 type SchoolRow = {
   id: string;
@@ -58,6 +66,26 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
     .limit(200);
   const feisCount = (feisRows ?? []).filter((r) => stateMatches(r.region as string | null, state)).length;
 
+  // Beginner details from the claim build (migration 20261204000000),
+  // fetched separately so this page renders exactly as before until the
+  // migration is applied. Only claimed (verified) schools that welcome
+  // beginners and have stated their trial details appear in the section;
+  // a state with none shows no section at all.
+  const beginnersById = new Map<string, BeginnerInfo>();
+  if (schools.length) {
+    const { data } = await supabase
+      .from("schools")
+      .select("id, accepts_beginners, beginner_min_age, trial_type, trial_booking_url")
+      .eq("status", "verified")
+      .eq("accepts_beginners", true)
+      .in(
+        "id",
+        schools.map((s) => s.id),
+      );
+    for (const row of (data ?? []) as (BeginnerInfo & { id: string })[]) beginnersById.set(row.id, row);
+  }
+  const beginnerSchools = schools.filter((s) => beginnersById.has(s.id));
+
   return (
     <div className="space-y-4">
       <Link href="/schools" className="link">
@@ -66,10 +94,12 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
       <div>
         <h1 className="page-title">Irish dance schools in {state.name}</h1>
         <p className="text-gray-600">
-          {schools.length === 1
-            ? `1 Irish dance school is listed in ${state.name}.`
-            : `${schools.length} Irish dance schools are listed in ${state.name}.`}{" "}
-          Tap a school for its location, website and contact details.
+          Irish dance schools in {state.name}: {schools.length} {schools.length === 1 ? "school" : "schools"} listed.{" "}
+          <Link href="/schools" className="link">
+            Search by ZIP code
+          </Link>{" "}
+          to find the schools nearest you. Schools marked Verified by the school have claimed their profile and
+          confirmed their details with us.
         </p>
         {feisCount ? (
           <p className="mt-1 text-gray-600">
@@ -80,6 +110,35 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
           </p>
         ) : null}
       </div>
+      {beginnerSchools.length ? (
+        <section aria-label={`Schools in ${state.name} that welcome beginners`}>
+          <h2 className="mb-2 text-lg font-semibold">Welcomes beginners in {state.name}</h2>
+          <p className="mb-2 text-sm text-gray-600">
+            These claimed schools have told us they take beginners, and what a first class looks like.
+          </p>
+          <ul className="space-y-2">
+            {beginnerSchools.map((s) => {
+              const info = beginnersById.get(s.id);
+              const trial = trialTypeLabel(info?.trial_type ?? null);
+              return (
+                <li key={s.id}>
+                  <Link href={`/schools/${s.slug}`} className="card flex items-center justify-between gap-2">
+                    <span>
+                      <span className="block font-semibold">{s.name}</span>
+                      <span className="block text-sm text-gray-500">
+                        {[s.city, s.region].filter(Boolean).join(", ")}
+                        {trial ? ` · ${trial}` : ""}
+                        {info?.beginner_min_age != null ? ` · from age ${info.beginner_min_age}` : ""}
+                      </span>
+                    </span>
+                    <span className="badge shrink-0 bg-brand-50 text-brand-700">Verified by the school</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
       {schools.length ? (
         <ul className="space-y-2">
           {schools.map((s) => (
@@ -92,7 +151,7 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
                   </span>
                 </span>
                 {s.status === "verified" ? (
-                  <span className="badge shrink-0 bg-brand-50 text-brand-700">Verified</span>
+                  <span className="badge shrink-0 bg-brand-50 text-brand-700">Verified by the school</span>
                 ) : null}
               </Link>
             </li>

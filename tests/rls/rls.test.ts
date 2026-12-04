@@ -34,6 +34,7 @@ const u = {
 const ids = {
   schoolX: randomUUID(),
   schoolY: randomUUID(),
+  schoolZ: randomUUID(),
   childA: randomUUID(),
   childB: randomUUID(),
   listingA: randomUUID(),
@@ -126,6 +127,25 @@ beforeAll(async () => {
        values ($1, $2, $3, 'Reel steps', 'reel', 'beginner')`,
       [ids.choreoX, ids.schoolX, u.schoolAdmin],
     );
+    // Claim build credential fixtures: School X verified, School Y stated
+    // but unverified, School Z (also managed by the school admin) with none.
+    await setup.query(
+      `insert into public.school_credentials (school_id, lead_teachers, tcrg, clrg_registered, verified_at)
+       values ($1, 'X Teacher', true, true, now())`,
+      [ids.schoolX],
+    );
+    await setup.query(
+      `insert into public.school_credentials (school_id, lead_teachers, tcrg, clrg_registered)
+       values ($1, 'Y Teacher', true, true)`,
+      [ids.schoolY],
+    );
+    await setup.query("insert into public.schools (id, name, slug, status) values ($1, 'School Z', 'school-z', 'verified')", [
+      ids.schoolZ,
+    ]);
+    await setup.query("insert into public.school_admins (school_id, user_id) values ($1, $2)", [
+      ids.schoolZ,
+      u.schoolAdmin,
+    ]);
     await setup.query(
       `insert into public.children (id, parent_id, nickname, birth_year) values
         ($1, $2, 'ChildOfA', 2016), ($3, $4, 'ChildOfB', 2015)`,
@@ -530,7 +550,7 @@ describe("payments", () => {
 describe("school directory and claims", () => {
   it("anyone can read the directory", async () => {
     const rows = await as("anon", (q) => q("select id from public.schools"));
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(3);
   });
 
   it("school admin without MFA (aal1) cannot edit their school", async () => {
@@ -605,6 +625,91 @@ describe("school directory and claims", () => {
       await approve(q);
       const rows = await q("select user_id from public.school_admins where school_id = $1", [ids.schoolY]);
       expect(rows.map((r) => r.user_id)).toEqual([u.claimant]);
+    });
+  });
+});
+
+describe("school claim build fields and credentials", () => {
+  it("school admins can edit the claim build fields on their own school only", async () => {
+    await as({ id: u.schoolAdmin, aal: "aal2" }, async (q) => {
+      expect(
+        await q("update public.schools set phone = '555 010 2030', accepts_beginners = true, trial_type = 'free_class' where id = $1 returning id", [
+          ids.schoolX,
+        ]),
+      ).toHaveLength(1);
+      expect(await q("update public.schools set phone = '555 010 2030' where id = $1 returning id", [ids.schoolY])).toEqual([]);
+    });
+    await expect(
+      as({ id: u.schoolAdmin, aal: "aal1" }, (q) =>
+        q("update public.schools set phone = '555 010 2030' where id = $1 returning id", [ids.schoolX]),
+      ),
+    ).resolves.toEqual([]);
+  });
+
+  it("school admins cannot set the protected school columns through the new grants", async () => {
+    await expect(
+      as({ id: u.schoolAdmin, aal: "aal2" }, (q) =>
+        q("update public.schools set postal_code = '02184' where id = $1", [ids.schoolX]),
+      ),
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("the public reads verified credentials only; unverified ones stay hidden", async () => {
+    const visible = await as("anon", (q) => q("select school_id from public.school_credentials"));
+    expect(visible.map((r) => r.school_id)).toEqual([ids.schoolX]);
+    expect(await as({ id: u.parentA }, (q) => q("select school_id from public.school_credentials"))).toHaveLength(1);
+    expect(await as({ id: u.platformAdmin, aal: "aal2" }, (q) => q("select school_id from public.school_credentials"))).toHaveLength(2);
+  });
+
+  it("only a platform admin with MFA can verify credentials", async () => {
+    const verify = (q: Q) => q("select public.set_school_credentials_verified($1, true)", [ids.schoolY]);
+    await expect(as({ id: u.schoolAdmin, aal: "aal2" }, verify)).rejects.toThrow(DENIED);
+    await expect(as({ id: u.platformAdmin, aal: "aal1" }, verify)).rejects.toThrow(DENIED);
+    await as({ id: u.platformAdmin, aal: "aal2" }, async (q) => {
+      await verify(q);
+      const rows = await q("select verified_at from public.school_credentials where school_id = $1", [ids.schoolY]);
+      expect(rows[0].verified_at).not.toBeNull();
+    });
+  });
+
+  it("a school admin states credentials for their own school, never as verified", async () => {
+    await as({ id: u.schoolAdmin, aal: "aal2" }, async (q) => {
+      const rows = await q(
+        "insert into public.school_credentials (school_id, lead_teachers, tcrg) values ($1, 'Z Teacher', true) returning verified_at",
+        [ids.schoolZ],
+      );
+      expect(rows).toHaveLength(1);
+      expect(rows[0].verified_at).toBeNull();
+    });
+    await expect(
+      as({ id: u.schoolAdmin, aal: "aal2" }, (q) =>
+        q("insert into public.school_credentials (school_id, verified_at) values ($1, now())", [ids.schoolZ]),
+      ),
+    ).rejects.toThrow(DENIED);
+    await expect(
+      as({ id: u.schoolAdmin, aal: "aal1" }, (q) =>
+        q("insert into public.school_credentials (school_id, tcrg) values ($1, true)", [ids.schoolZ]),
+      ),
+    ).rejects.toThrow(DENIED);
+    await expect(
+      as({ id: u.schoolAdmin, aal: "aal2" }, (q) =>
+        q("insert into public.school_credentials (school_id, tcrg) values ($1, true)", [ids.schoolY]),
+      ),
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("editing stated credentials clears their verification", async () => {
+    await as({ id: u.schoolAdmin, aal: "aal2" }, async (q) => {
+      const rows = await q("select verified_at from public.school_credentials where school_id = $1", [ids.schoolX]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].verified_at).not.toBeNull();
+      await q("update public.school_credentials set lead_teachers = 'New Teacher' where school_id = $1", [ids.schoolX]);
+      const after = await q("select verified_at from public.school_credentials where school_id = $1", [ids.schoolX]);
+      expect(after[0].verified_at).toBeNull();
+      // Another school's credentials are not theirs to edit at all.
+      expect(
+        await q("update public.school_credentials set tcrg = false where school_id = $1 returning school_id", [ids.schoolY]),
+      ).toEqual([]);
     });
   });
 });

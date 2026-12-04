@@ -36,6 +36,23 @@ export async function reviewVendorClaim(claimId: string, approve: boolean, _: Fo
   return { ok: true, message: approve ? "Approved." : "Rejected." };
 }
 
+export async function setCredentialsVerified(schoolId: string, verified: boolean): Promise<FormState> {
+  await requirePlatformAdmin();
+  if (!uuidSchema.safeParse(schoolId).success) return { error: "Not found." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_school_credentials_verified", {
+    p_school: schoolId,
+    p_verified: verified,
+  });
+  if (error) {
+    if (error.message?.includes("does not exist") || error.code === "PGRST202")
+      return { error: "Credential verification is being switched on. Apply the claim build migration first." };
+    return dbError(error);
+  }
+  revalidatePath("/admin");
+  return { ok: true, message: verified ? "Credentials verified." : "Verification removed." };
+}
+
 export async function setFeisStatus(eventId: string, status: "published" | "rejected"): Promise<FormState> {
   await requirePlatformAdmin();
   if (!uuidSchema.safeParse(eventId).success) return { error: "Not found." };

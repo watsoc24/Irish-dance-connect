@@ -7,10 +7,21 @@ import type { FormState } from "@/lib/form";
 import {
   CHOREOGRAPHY_DANCES,
   CHOREOGRAPHY_LEVELS,
+  DANCE_LEVELS,
+  TRIAL_TYPES,
   choreographyDanceLabel,
   choreographyLevelLabel,
 } from "@/lib/validation";
-import { addChoreography, deleteChoreography, updateChoreography, updateSchool } from "../actions";
+import { profileCompleteness } from "@/lib/school-profile";
+import { BADGE_HEIGHT, BADGE_IMAGE_PATH, BADGE_WIDTH, badgeSnippet, badgeTextLink } from "@/lib/badge";
+import {
+  addChoreography,
+  deleteChoreography,
+  updateChoreography,
+  updateSchool,
+  updateSchoolCredentials,
+  updateSchoolProfile,
+} from "../actions";
 
 export const metadata = { title: "My school" };
 
@@ -24,6 +35,33 @@ type School = {
   website_url: string | null;
   public_email: string | null;
   description: string | null;
+  street_address: string | null;
+  // Claim build fields (migration 20261204000000): absent from the row
+  // until the migration is applied, so every one is optional here.
+  phone?: string | null;
+  hours_note?: string | null;
+  accepts_beginners?: boolean | null;
+  beginner_min_age?: number | null;
+  trial_type?: string | null;
+  trial_booking_url?: string | null;
+  levels_taught?: string[] | null;
+  ages_note?: string | null;
+  schedule_pattern?: string | null;
+  pricing_note?: string | null;
+  pricing_url?: string | null;
+  reviews_url?: string | null;
+};
+
+type Credentials = {
+  school_id: string;
+  lead_teachers: string | null;
+  tcrg: boolean;
+  adcrg: boolean;
+  tmrf: boolean;
+  clrg_registered: boolean;
+  regional_body: string | null;
+  years_teaching: number | null;
+  verified_at: string | null;
 };
 
 type ChoreographyItem = {
@@ -118,6 +156,21 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
     choreographyBySchool.set(item.school_id, list);
   }
 
+  // Stated teacher credentials per school. The table arrives with
+  // migration 20261204000000; before it is applied the query errors and
+  // the credentials form simply starts empty.
+  const credentialsBySchool = new Map<string, Credentials>();
+  if (schools.length) {
+    const { data } = await supabase
+      .from("school_credentials")
+      .select("school_id, lead_teachers, tcrg, adcrg, tmrf, clrg_registered, regional_body, years_teaching, verified_at")
+      .in(
+        "school_id",
+        schools.map((s) => s.id),
+      );
+    for (const row of (data ?? []) as Credentials[]) credentialsBySchool.set(row.school_id, row);
+  }
+
   return (
     <div className="space-y-6">
       <h1 className="page-title">My school</h1>
@@ -129,6 +182,8 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
 
       {schools.map((s) => {
         const items = choreographyBySchool.get(s.id) ?? [];
+        const cred = credentialsBySchool.get(s.id);
+        const completeness = profileCompleteness(s, Boolean(cred?.verified_at));
         return (
           <section key={s.id} className="card space-y-3">
             <div className="flex items-center justify-between">
@@ -138,6 +193,7 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
               </Link>
             </div>
             <ActionForm action={updateSchool.bind(null, s.id)} submitLabel="Save school details">
+              <TextField label="Street address" name="streetAddress" maxLength={200} defaultValue={s.street_address ?? ""} />
               <TextField label="City" name="city" maxLength={80} defaultValue={s.city ?? ""} />
               <TextField label="State / region" name="region" maxLength={80} defaultValue={s.region ?? ""} />
               <TextField label="Country" name="country" maxLength={56} defaultValue={s.country ?? ""} />
@@ -152,6 +208,209 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
               />
             </ActionForm>
             <p className="text-xs text-gray-500">To change the school&apos;s name, contact the platform team.</p>
+
+            <div className="space-y-2 border-t pt-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold">Profile completeness</h3>
+                <span className="text-sm font-medium">{completeness.percent}%</span>
+              </div>
+              <div className="h-2 rounded bg-brand-100" role="img" aria-label={`Profile ${completeness.percent} percent complete`}>
+                <div className="h-2 rounded bg-brand-600" style={{ width: `${completeness.percent}%` }} />
+              </div>
+              {completeness.missing.length ? (
+                <p className="text-xs text-gray-500">
+                  Still to add, in the order parents look for them:{" "}
+                  {completeness.missing.map((m) => m.charAt(0).toLowerCase() + m.slice(1)).join(", ")}.
+                </p>
+              ) : (
+                <p className="text-xs text-gray-500">Your profile has everything parents look for. Thank you.</p>
+              )}
+            </div>
+
+            <div className="space-y-3 border-t pt-3">
+              <div>
+                <h3 className="font-semibold">Beginners, schedule and pricing</h3>
+                <p className="text-xs text-gray-500">
+                  The details parents decide on. Fill in what applies; anything you leave blank simply does not
+                  appear on your profile.
+                </p>
+              </div>
+              <ActionForm action={updateSchoolProfile.bind(null, s.id)} submitLabel="Save profile details">
+                <TextField label="Phone number" name="phone" type="tel" maxLength={40} defaultValue={s.phone ?? ""} />
+                <TextField
+                  label="Hours or term note"
+                  name="hoursNote"
+                  maxLength={300}
+                  placeholder="For example: Classes September to June, Monday to Thursday"
+                  defaultValue={s.hours_note ?? ""}
+                />
+                <Select
+                  label="Do you accept beginners?"
+                  name="acceptsBeginners"
+                  options={[
+                    ["yes", "Yes"],
+                    ["no", "No"],
+                  ]}
+                  placeholder="Not stated"
+                  defaultValue={s.accepts_beginners === true ? "yes" : s.accepts_beginners === false ? "no" : ""}
+                />
+                <TextField
+                  label="Minimum age for beginners"
+                  name="beginnerMinAge"
+                  type="number"
+                  min={1}
+                  max={21}
+                  defaultValue={s.beginner_min_age ?? ""}
+                />
+                <Select
+                  label="What does a trial look like?"
+                  name="trialType"
+                  options={TRIAL_TYPES}
+                  placeholder="Not stated"
+                  defaultValue={s.trial_type ?? ""}
+                />
+                <TextField
+                  label="Trial booking link"
+                  name="trialBookingUrl"
+                  type="url"
+                  maxLength={300}
+                  placeholder="https://"
+                  defaultValue={s.trial_booking_url ?? ""}
+                />
+                <fieldset>
+                  <legend className="label">Levels you teach</legend>
+                  <div className="space-y-2">
+                    {DANCE_LEVELS.map(([value, label]) => (
+                      <Checkbox
+                        key={value}
+                        label={label}
+                        name="levelsTaught"
+                        value={value}
+                        defaultChecked={s.levels_taught?.includes(value) ?? false}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+                <TextField
+                  label="Ages you take"
+                  name="agesNote"
+                  maxLength={120}
+                  placeholder="For example: Ages 4 to adult"
+                  defaultValue={s.ages_note ?? ""}
+                />
+                <TextArea
+                  label="Weekly schedule pattern"
+                  name="schedulePattern"
+                  maxLength={500}
+                  placeholder="For example: Beginner classes Tuesday and Thursday evenings"
+                  defaultValue={s.schedule_pattern ?? ""}
+                />
+                <TextField
+                  label="Pricing line (optional)"
+                  name="pricingNote"
+                  maxLength={200}
+                  placeholder="For example: Tuition from $85 a month, or: Contact us for tuition"
+                  defaultValue={s.pricing_note ?? ""}
+                  hint="Your own words. We never estimate or publish a price you have not supplied."
+                />
+                <TextField
+                  label="Fees page link (optional)"
+                  name="pricingUrl"
+                  type="url"
+                  maxLength={300}
+                  placeholder="https://"
+                  defaultValue={s.pricing_url ?? ""}
+                />
+                <TextField
+                  label="Google reviews link (optional)"
+                  name="reviewsUrl"
+                  type="url"
+                  maxLength={300}
+                  placeholder="https://"
+                  defaultValue={s.reviews_url ?? ""}
+                  hint="We do not host reviews; this links parents to the ones you have earned on Google."
+                />
+              </ActionForm>
+            </div>
+
+            <div className="space-y-3 border-t pt-3">
+              <div>
+                <h3 className="font-semibold">Teacher credentials</h3>
+                <p className="text-xs text-gray-500">
+                  State your teachers&apos; credentials here. Our team verifies them with you before they show on
+                  your profile as verified; editing them clears the verification until we check them again.
+                </p>
+                {cred?.verified_at ? (
+                  <p role="status" className="mt-2 rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
+                    Verified by our team on {new Date(cred.verified_at).toLocaleDateString("en", { dateStyle: "medium" })}.
+                    These credentials show on your public profile.
+                  </p>
+                ) : cred ? (
+                  <p role="status" className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                    Saved, waiting for our team to verify. They do not show on your profile yet.
+                  </p>
+                ) : null}
+              </div>
+              <ActionForm action={updateSchoolCredentials.bind(null, s.id)} submitLabel="Save credentials">
+                <TextField
+                  label="Lead teachers"
+                  name="leadTeachers"
+                  maxLength={300}
+                  defaultValue={cred?.lead_teachers ?? ""}
+                  hint="Names of the teachers whose credentials these are."
+                />
+                <Checkbox label="TCRG (CLRG certified teacher)" name="tcrg" defaultChecked={cred?.tcrg ?? false} />
+                <Checkbox label="ADCRG (CLRG adjudicator)" name="adcrg" defaultChecked={cred?.adcrg ?? false} />
+                <Checkbox label="TMRF (traditional music and dance teacher)" name="tmrf" defaultChecked={cred?.tmrf ?? false} />
+                <Checkbox label="Registered with CLRG" name="clrgRegistered" defaultChecked={cred?.clrg_registered ?? false} />
+                <TextField label="Regional body" name="regionalBody" maxLength={80} defaultValue={cred?.regional_body ?? ""} />
+                <TextField
+                  label="Years teaching"
+                  name="yearsTeaching"
+                  type="number"
+                  min={0}
+                  max={80}
+                  defaultValue={cred?.years_teaching ?? ""}
+                />
+              </ActionForm>
+            </div>
+
+            <div className="space-y-2 border-t pt-3">
+              <h3 className="font-semibold">Your listing badge</h3>
+              <p className="text-xs text-gray-500">
+                Put this badge on your own website. It links straight back to your directory profile here, which
+                helps parents (and search engines) connect the two. Paste the code into your site where families
+                will see it.
+              </p>
+              <p>
+                <img
+                  src={BADGE_IMAGE_PATH}
+                  alt={`${s.name} is listed on Irish Dance Connect`}
+                  width={BADGE_WIDTH}
+                  height={BADGE_HEIGHT}
+                />
+              </p>
+              <label className="label" htmlFor={`badge-snippet-${s.id}`}>
+                Badge code
+              </label>
+              <textarea
+                id={`badge-snippet-${s.id}`}
+                className="input font-mono text-xs"
+                rows={3}
+                readOnly
+                value={badgeSnippet(s.slug, s.name)}
+              />
+              <label className="label" htmlFor={`badge-textlink-${s.id}`}>
+                Or a plain text link
+              </label>
+              <textarea
+                id={`badge-textlink-${s.id}`}
+                className="input font-mono text-xs"
+                rows={2}
+                readOnly
+                value={badgeTextLink(s.slug, s.name)}
+              />
+            </div>
 
             <div className="space-y-3 border-t pt-3">
               <div>
