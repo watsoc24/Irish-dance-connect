@@ -14,7 +14,7 @@ import { stripe } from "@/lib/stripe";
 /**
  * Starts Stripe Checkout for a listing. The price always comes from the
  * database, never from the browser. Uses a "direct charge" on the seller's
- * connected Stripe account with a 7% application fee for the platform.
+ * connected Stripe account with a 5% application fee for the platform.
  */
 export async function buyListing(listingId: string): Promise<FormState> {
   const account = await requireUser(`/marketplace/${listingId}`);

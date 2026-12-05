@@ -8,10 +8,10 @@ import { findRegion, regionMatches } from "@/lib/idtana-regions";
 import { formatMiles, haversineMiles, isValidZip, normalizeZip, sortSchoolsByDistance } from "@/lib/geo";
 
 describe("platform fee", () => {
-  it("is 7% rounded to the nearest cent", () => {
-    expect(platformFeeCents(10000)).toBe(700);
-    expect(platformFeeCents(2500)).toBe(175);
-    expect(platformFeeCents(1999)).toBe(140); // 139.93 -> 140
+  it("is 5% rounded to the nearest cent", () => {
+    expect(platformFeeCents(10000)).toBe(500);
+    expect(platformFeeCents(2500)).toBe(125);
+    expect(platformFeeCents(1999)).toBe(100); // 99.95 -> 100
   });
   it("rejects invalid amounts", () => {
     expect(() => platformFeeCents(0)).toThrow();

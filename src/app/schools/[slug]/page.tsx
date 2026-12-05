@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { JsonLd } from "@/components/json-ld";
+import { SITE_URL } from "@/lib/site";
 import { stateOf } from "@/lib/states";
 import { profileTitle } from "@/lib/school-profile";
 import { DANCE_LEVELS, trialTypeLabel } from "@/lib/validation";
@@ -23,10 +24,20 @@ export async function generateMetadata({ params }: PageProps<"/schools/[slug]">)
   if (!school) return { title: "School" };
   const place = placeOf(school);
   const fallback = `${school.name} is an Irish dance school${place ? ` in ${place}` : ""}. See its location, website, contact details and hosted feiseanna on Irish Dance Connect.`;
+  const title = profileTitle(school);
+  const description = school.description ? school.description.slice(0, 300) : fallback;
   return {
-    title: profileTitle(school),
-    description: school.description ? school.description.slice(0, 300) : fallback,
+    title,
+    description,
     alternates: { canonical: `/schools/${slug}` },
+    openGraph: {
+      type: "website",
+      title,
+      description,
+      url: `/schools/${slug}`,
+      siteName: "Irish Dance Connect",
+    },
+    twitter: { card: "summary", title, description },
   };
 }
 
@@ -57,27 +68,39 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
     .limit(20);
 
   // Internal linking for discovery: the state landing page this school
-  // belongs to, and that state's feiseanna page.
+  // belongs to, and other listed schools in the same region. Region is
+  // free text, so "nearby" means an exact region match, nothing fuzzier.
   const state = stateOf(school.region);
+  let nearby: { name: string; slug: string; city: string | null }[] = [];
+  if (school.region) {
+    const { data } = await supabase
+      .from("schools")
+      .select("name, slug, city")
+      .eq("region", school.region)
+      .neq("id", school.id)
+      .order("name")
+      .limit(6);
+    nearby = data ?? [];
+  }
 
-  // Claim build fields (migration 20261204000000): present only when the
-  // school has claimed and supplied them; before the migration the row
-  // simply has no such keys, and every section below stays hidden.
-  const trialLabel = trialTypeLabel(school.trial_type ?? null);
-  const levelLabels = Array.isArray(school.levels_taught)
-    ? DANCE_LEVELS.filter(([v]) => school.levels_taught.includes(v)).map(([, label]) => label)
-    : [];
-  const credentialBadges = credentials
+  // Enrichment for schools that have not added their own description:
+  // a short factual intro built only from stored fields (name, place,
+  // claim status, hosted feiseanna). Nothing is invented; when the
+  // school adds a real description, theirs replaces this.
+  const place = placeOf(school);
+  const enrichment = !school.description
     ? [
-        credentials.tcrg ? "TCRG" : null,
-        credentials.adcrg ? "ADCRG" : null,
-        credentials.tmrf ? "TMRF" : null,
-        credentials.clrg_registered ? "CLRG registered" : null,
-      ].filter(Boolean)
-    : [];
-  const hasBeginnerInfo =
-    school.accepts_beginners != null || trialLabel != null || school.beginner_min_age != null || school.trial_booking_url;
-  const hasLevelsInfo = levelLabels.length > 0 || school.ages_note || school.schedule_pattern;
+        `${school.name} is an Irish dance school${place ? ` based in ${place}` : ""}, listed in the Irish Dance Connect school directory.`,
+        school.status === "verified"
+          ? "The school has claimed this listing and verified its details with us."
+          : "The school has not claimed this listing yet, so contact details may be incomplete. Details are kept as accurate as we can make them from public sources.",
+        events?.length
+          ? `The school hosts ${events.length} upcoming ${events.length === 1 ? "feis" : "feiseanna"} listed below.`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : null;
 
   // Structured data from the school's own stored fields only. A street
   // address is included only when it is a real address, not a city-level
@@ -105,9 +128,61 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
       : {}),
   };
 
+  // Claim build fields (migration 20261204000000): present only when the
+  // school has claimed and supplied them; before the migration the row
+  // simply has no such keys, and every section below stays hidden.
+  const trialLabel = trialTypeLabel(school.trial_type ?? null);
+  const levelLabels = Array.isArray(school.levels_taught)
+    ? DANCE_LEVELS.filter(([v]) => school.levels_taught.includes(v)).map(([, label]) => label)
+    : [];
+  const credentialBadges = credentials
+    ? [
+        credentials.tcrg ? "TCRG" : null,
+        credentials.adcrg ? "ADCRG" : null,
+        credentials.tmrf ? "TMRF" : null,
+        credentials.clrg_registered ? "CLRG registered" : null,
+      ].filter(Boolean)
+    : [];
+  const hasBeginnerInfo =
+    school.accepts_beginners != null || trialLabel != null || school.beginner_min_age != null || school.trial_booking_url;
+  const hasLevelsInfo = levelLabels.length > 0 || school.ages_note || school.schedule_pattern;
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Schools", item: `${SITE_URL}/schools` },
+      ...(state
+        ? [{ "@type": "ListItem", position: 2, name: `Irish dance schools in ${state.name}`, item: `${SITE_URL}/schools/state/${state.slug}` }]
+        : []),
+      {
+        "@type": "ListItem",
+        position: state ? 3 : 2,
+        name: school.name,
+        item: `${SITE_URL}/schools/${school.slug}`,
+      },
+    ],
+  };
+
   return (
     <div className="space-y-4">
       <JsonLd data={schoolJsonLd} />
+      <JsonLd data={breadcrumbJsonLd} />
+      <nav aria-label="Breadcrumb" className="text-sm text-gray-600">
+        <Link href="/schools" className="link">
+          Schools
+        </Link>
+        {state ? (
+          <>
+            {" · "}
+            <Link href={`/schools/state/${state.slug}`} className="link">
+              {state.name}
+            </Link>
+          </>
+        ) : null}
+        {" · "}
+        <span aria-current="page">{school.name}</span>
+      </nav>
       <div>
         <h1 className="text-2xl font-bold">{school.name}</h1>
         <p className="text-gray-600">{[school.city, school.region, school.country].filter(Boolean).join(", ")}</p>
@@ -125,7 +200,11 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
           <span className="badge mt-2">Not yet claimed</span>
         )}
       </div>
-      {school.description ? <p className="whitespace-pre-line">{school.description}</p> : null}
+      {school.description ? (
+        <p className="whitespace-pre-line">{school.description}</p>
+      ) : enrichment ? (
+        <p>{enrichment}</p>
+      ) : null}
       <div className="card space-y-2 text-sm">
         {school.website_url ? (
           <p>
@@ -257,16 +336,35 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
           </p>
         </div>
       ) : null}
-      {state ? (
-        <p className="text-sm">
-          <Link href={`/schools/state/${state.slug}`} className="link">
-            See all Irish dance schools in {state.name}
-          </Link>
-          {" · "}
-          <Link href={`/feis/state/${state.slug}`} className="link">
-            See upcoming feiseanna in {state.name}
-          </Link>
-        </p>
+      {nearby.length || state ? (
+        <section>
+          <h2 className="mb-2 font-semibold">
+            {state ? `More Irish dance schools in ${state.name}` : "More Irish dance schools nearby"}
+          </h2>
+          {nearby.length ? (
+            <ul className="space-y-2">
+              {nearby.map((s) => (
+                <li key={s.slug} className="card text-sm">
+                  <Link href={`/schools/${s.slug}`} className="link font-medium">
+                    {s.name}
+                  </Link>
+                  {s.city ? <span className="text-gray-600"> · {s.city}</span> : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {state ? (
+            <p className="mt-2 text-sm">
+              <Link href={`/schools/state/${state.slug}`} className="link">
+                See all Irish dance schools in {state.name}
+              </Link>
+              {" · "}
+              <Link href={`/feis/state/${state.slug}`} className="link">
+                See upcoming feiseanna in {state.name}
+              </Link>
+            </p>
+          ) : null}
+        </section>
       ) : null}
     </div>
   );

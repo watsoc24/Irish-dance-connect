@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/site";
 import { VENDORS } from "@/lib/vendors";
+import { GUIDES } from "@/lib/guides";
 import { statesWithCounts } from "@/lib/states";
 
 /**
@@ -25,18 +26,29 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/feis`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${base}/feis/calculator`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/schools`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${base}/schools/badge`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${base}/schools/why-claim`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/practice`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/practice/fundamentals`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/practice/conditioning`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/parents`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
+    { url: `${base}/guides`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${base}/schools/badge`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/schools/why-claim`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/premium`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/vendors`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${base}/vendors/featured`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/safety`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
   ];
+
+  for (const guide of GUIDES) {
+    entries.push({
+      url: `${base}/guides/${guide.slug}`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
 
   for (const vendor of VENDORS) {
     entries.push({

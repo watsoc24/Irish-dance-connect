@@ -78,6 +78,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/schools">Schools</Link>
               <Link href="/practice">Practice</Link>
               <Link href="/parents">Parents</Link>
+              <Link href="/guides">Guides</Link>
               <Link href="/vendors">Vendors</Link>
               <Link href="/marketplace">Marketplace</Link>
               {account ? <Link href="/messages">Messages</Link> : null}

@@ -5,7 +5,13 @@ import { env } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Stripe webhook (Connect endpoint: "events on connected accounts").
+ * Stripe webhook. Two event sources post here:
+ *  - the Connect endpoint ("events on connected accounts": marketplace
+ *    orders and seller account updates), verified with
+ *    STRIPE_WEBHOOK_SECRET;
+ *  - the platform-account endpoint (Premium subscription lifecycle:
+ *    subscriptions are sold on the platform account, not on connected
+ *    accounts), verified with STRIPE_PLATFORM_WEBHOOK_SECRET when set.
  * Every request is signature-verified before anything is trusted.
  */
 export async function POST(request: NextRequest) {
@@ -14,12 +20,19 @@ export async function POST(request: NextRequest) {
   const body = await request.text();
   if (body.length > 1_000_000) return NextResponse.json({ error: "too large" }, { status: 413 });
 
-  let event: Stripe.Event;
-  try {
-    event = stripe().webhooks.constructEvent(body, signature, env.stripeWebhookSecret);
-  } catch {
-    return NextResponse.json({ error: "invalid signature" }, { status: 400 });
+  let event: Stripe.Event | null = null;
+  const secrets = [env.stripeWebhookSecret, env.stripePlatformWebhookSecret].filter(
+    (s): s is string => Boolean(s),
+  );
+  for (const secret of secrets) {
+    try {
+      event = stripe().webhooks.constructEvent(body, signature, secret);
+      break;
+    } catch {
+      // Try the next endpoint's secret.
+    }
   }
+  if (!event) return NextResponse.json({ error: "invalid signature" }, { status: 400 });
 
   const admin = createAdminClient();
   try {
@@ -27,6 +40,17 @@ export async function POST(request: NextRequest) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
+        if (session.mode === "subscription") {
+          // Premium checkout (platform account). The subscription
+          // lifecycle events below keep the row current; this records
+          // it as soon as checkout completes.
+          const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+          if (subscriptionId) {
+            const sub = await stripe().subscriptions.retrieve(subscriptionId);
+            await syncSubscription(admin, sub);
+          }
+          break;
+        }
         if (session.payment_status !== "paid") break;
         const orderId = session.metadata?.order_id;
         if (!orderId) break;
@@ -76,6 +100,12 @@ export async function POST(request: NextRequest) {
         }
         break;
       }
+      case "customer.subscription.created":
+      case "customer.subscription.updated":
+      case "customer.subscription.deleted": {
+        await syncSubscription(admin, event.data.object);
+        break;
+      }
       case "account.updated": {
         const acct = event.data.object;
         await admin
@@ -98,4 +128,62 @@ export async function POST(request: NextRequest) {
   }
 
   return NextResponse.json({ received: true });
+}
+
+type AdminClient = ReturnType<typeof createAdminClient>;
+
+/** Maps Stripe's subscription status onto the subscriptions enum. */
+function mapSubscriptionStatus(status: Stripe.Subscription.Status): string {
+  // Stripe's "incomplete_expired" has no enum value of its own; it is a
+  // checkout that never completed, so it folds into "incomplete".
+  return status === "incomplete_expired" ? "incomplete" : status;
+}
+
+/** Current period end (unix seconds) wherever the API version puts it. */
+function subscriptionPeriodEnd(sub: Stripe.Subscription): string | null {
+  const itemEnd = sub.items?.data?.[0]?.current_period_end;
+  const legacy = (sub as unknown as { current_period_end?: number }).current_period_end;
+  const ts = itemEnd ?? legacy;
+  return ts ? new Date(ts * 1000).toISOString() : null;
+}
+
+/**
+ * Mirrors a Stripe subscription into public.subscriptions. The row is
+ * found by subscription id, then by customer id, then by the user_id
+ * recorded in the subscription metadata at checkout; if none exists the
+ * event is not ours (or checkout bookkeeping has not landed yet) and is
+ * ignored rather than creating an orphan row.
+ */
+async function syncSubscription(admin: AdminClient, sub: Stripe.Subscription) {
+  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer?.id;
+  const patch = {
+    stripe_subscription_id: sub.id,
+    stripe_customer_id: customerId ?? null,
+    stripe_price_id: sub.items?.data?.[0]?.price?.id ?? null,
+    status: mapSubscriptionStatus(sub.status),
+    current_period_end: subscriptionPeriodEnd(sub),
+    cancel_at_period_end: sub.cancel_at_period_end,
+    updated_at: new Date().toISOString(),
+  };
+
+  const bySubscription = await admin
+    .from("subscriptions")
+    .update(patch)
+    .eq("stripe_subscription_id", sub.id)
+    .select("id");
+  if (bySubscription.data?.length) return;
+
+  if (customerId) {
+    const byCustomer = await admin
+      .from("subscriptions")
+      .update(patch)
+      .eq("stripe_customer_id", customerId)
+      .select("id");
+    if (byCustomer.data?.length) return;
+  }
+
+  const userId = sub.metadata?.user_id;
+  if (userId) {
+    await admin.from("subscriptions").upsert({ user_id: userId, ...patch }, { onConflict: "user_id" });
+  }
 }

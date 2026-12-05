@@ -62,7 +62,11 @@ export interface ListenLink {
 export interface PracticeEntry {
   dance: DanceSlug;
   level: LevelSlug;
-  /** Paid tier is designed for, not built; everything is "free" for now. */
+  /**
+   * Paid tier access flag. Billing scaffolding is built (src/lib/premium.ts);
+   * all current entries are "free", premium entries gate on an active
+   * subscription when they are published.
+   */
   access: Access;
   timeSignature: string;
   bpm: number;

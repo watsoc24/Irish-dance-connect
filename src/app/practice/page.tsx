@@ -201,13 +201,17 @@ export default async function PracticePage({ searchParams }: PageProps<"/practic
         <TrainerLinks />
       </section>
 
-      <section className="rounded-xl border border-line bg-brand-50 p-4" aria-label="Premium practice tracks coming soon">
+      <section className="rounded-xl border border-line bg-brand-50 p-4" aria-label="Premium practice tracks">
         <p className="mb-1 flex items-center gap-2 font-semibold text-brand-900">
           Premium practice tracks
-          <span className="badge bg-brand-100 text-brand-900">Coming soon</span>
+          <span className="badge bg-brand-100 text-brand-900">Premium</span>
         </p>
         <p className="text-sm text-brand-900">
-          Premium practice tracks: coming soon. Full-length tracks at exact feis tempos, coming soon.
+          Full-length tracks at exact feis tempos, longer metronome sessions, and choreography sharing for schools
+          are the Premium tier. Everything on this page stays free.{" "}
+          <Link href="/premium" className="link">
+            See Premium
+          </Link>
         </p>
       </section>
     </div>

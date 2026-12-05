@@ -136,7 +136,7 @@ export default async function ListingPage({ params }: PageProps<"/marketplace/[i
       )}
       {isOwner ? (
         <p className="text-xs text-gray-500">
-          When this sells online, a 7% platform fee ({formatMoney(platformFeeCents(total), listing.currency)}) is
+          When this sells online, a 5% platform fee ({formatMoney(platformFeeCents(total), listing.currency)}) is
           deducted, plus Stripe&apos;s own card processing fee.
         </p>
       ) : null}

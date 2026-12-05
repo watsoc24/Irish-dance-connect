@@ -144,7 +144,12 @@ export default async function SchoolsPage({ searchParams }: PageProps<"/schools"
         Run a school that isn&apos;t listed?{" "}
         <Link href="/schools/claim" className="link">
           Add and verify your school
-        </Link>
+        </Link>{" "}
+        Already listed?{" "}
+        <Link href="/schools/badge" className="link">
+          Get the Listed on Irish Dance Connect badge
+        </Link>{" "}
+        for your own website.
       </p>
       {!q && !rawZip ? (
         <section aria-label="Schools by state">

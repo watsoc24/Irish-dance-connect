@@ -62,6 +62,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       body: "New to all this? Ask the parents who've done it: first feiseanna, dress fittings, practice routines and more.",
     },
     {
+      href: "/guides",
+      title: "Guides for parents",
+      body: "Your first feis explained, a feis day packing checklist, and how Irish dance scoring, Irish points and moving up the levels actually work.",
+    },
+    {
       href: "/vendors",
       title: "Vendor directory",
       body: "Dress makers, shoe brands, wig specialists and accessory shops, each checked against its official website.",

@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { ActionForm } from "@/components/action-form";
 import { TextField } from "@/components/fields";
 import { signOut } from "@/app/auth-actions";
+import { isPremiumActive, subscriptionStatusLabel } from "@/lib/premium";
+import { getOwnSubscription } from "@/lib/premium-server";
 import { deleteAccount, updateDisplayName } from "./actions";
 
 export const metadata = { title: "Account" };
@@ -13,6 +15,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
   const { notice } = await searchParams;
   const supabase = await createClient();
   const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", account.id).single();
+  const subscription = await getOwnSubscription(account.id);
 
   const links: [string, string][] = [
     ["/account/children", "My dancers (private)"],
@@ -49,6 +52,18 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
           </Link>
         ))}
       </nav>
+
+      <section className="card space-y-2">
+        <h2 className="font-semibold">Premium</h2>
+        <p className="text-sm text-gray-600">
+          {isPremiumActive(subscription)
+            ? `${subscriptionStatusLabel(subscription)}. Premium practice content appears on the practice page as it is released.`
+            : "Premium adds premium practice tracks, longer metronome sessions, and choreography sharing for schools. Everything free stays free."}
+        </p>
+        <Link href="/premium" className="btn-secondary w-full">
+          {isPremiumActive(subscription) ? "Manage Premium" : "See Premium"}
+        </Link>
+      </section>
 
       <section className="card">
         <h2 className="mb-3 font-semibold">Display name</h2>

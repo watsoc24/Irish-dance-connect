@@ -11,7 +11,7 @@ export default function TermsPage() {
         <li>You must be 18 or older to create an account.</li>
         <li>
           Marketplace sales are between members. Sellers are responsible for describing items accurately and shipping
-          them. A platform fee of 7% of the amount paid is deducted from each online sale; Stripe&apos;s processing
+          them. A platform fee of 5% of the amount paid is deducted from each online sale; Stripe&apos;s processing
           fees also apply to the seller.
         </li>
         <li>Item photos must not include people. Listings that break this rule are removed.</li>
