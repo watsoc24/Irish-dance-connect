@@ -7,14 +7,13 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit, RATE_LIMITED } from "@/lib/rate-limit";
 import type { FormState } from "@/lib/form";
 import { uuidSchema } from "@/lib/validation";
-import { platformFeeCents } from "@/lib/money";
 import { env } from "@/lib/env";
 import { stripe } from "@/lib/stripe";
 
 /**
  * Starts Stripe Checkout for a listing. The price always comes from the
  * database, never from the browser. Uses a "direct charge" on the seller's
- * connected Stripe account with a 5% application fee for the platform.
+ * connected Stripe account with no platform fee.
  */
 export async function buyListing(listingId: string): Promise<FormState> {
   const account = await requireUser(`/marketplace/${listingId}`);
@@ -40,7 +39,6 @@ export async function buyListing(listingId: string): Promise<FormState> {
   if (!seller?.charges_enabled) return { error: "The seller can't accept online payments yet." };
 
   const total = listing.price_cents + listing.shipping_cents;
-  const fee = platformFeeCents(total);
 
   const { data: order, error: orderError } = await admin
     .from("orders")
@@ -50,7 +48,7 @@ export async function buyListing(listingId: string): Promise<FormState> {
       buyer_id: account.id,
       seller_id: listing.seller_id,
       amount_cents: total,
-      platform_fee_cents: fee,
+      platform_fee_cents: 0,
       currency: listing.currency,
       stripe_account_id: seller.stripe_account_id,
     })
@@ -78,7 +76,6 @@ export async function buyListing(listingId: string): Promise<FormState> {
           ? { shipping_address_collection: { allowed_countries: [listing.country as "US"] } }
           : {}),
         payment_intent_data: {
-          application_fee_amount: fee,
           metadata: { order_id: order.id, listing_id: listing.id },
         },
         metadata: { order_id: order.id, listing_id: listing.id },

@@ -6,6 +6,10 @@ import { redirect } from "next/navigation";
 import sharp from "sharp";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { env } from "@/lib/env";
+import { stripe } from "@/lib/stripe";
+import { listingFeeLineItems } from "@/lib/listing-fee";
 import { rateLimit, RATE_LIMITED } from "@/lib/rate-limit";
 import { dbError, validationError, type FormState } from "@/lib/form";
 import { formObject, listingSchema, listingStatusSchema, reportSchema, uuidSchema } from "@/lib/validation";
@@ -31,9 +35,60 @@ export async function createListing(_: FormState, formData: FormData): Promise<F
   if (!parsed.success) return validationError(parsed.error);
   if (!(await rateLimit("listing-create", 20, 86400, account.id))) return RATE_LIMITED;
   const supabase = await createClient();
-  const { data, error } = await supabase.from("listings").insert(listingRow(parsed.data)).select("id").single();
+  const { data, error } = await supabase
+    .from("listings")
+    .insert({ ...listingRow(parsed.data), status: "pending_payment" })
+    .select("id")
+    .single();
   if (error || !data) return dbError(error);
   redirect(`/marketplace/${data.id}/photos?new=1`);
+}
+
+/**
+ * Starts Stripe Checkout (platform account) for the flat $8 listing fee.
+ * The listing stays 'pending_payment' here; it is only activated by the
+ * return route or the webhook once Stripe confirms payment, through the
+ * admin client. The session id is recorded on the listing through the
+ * admin client (checkout bookkeeping) so that confirmation can be matched
+ * to the exact session created for this listing.
+ */
+export async function startListingFeeCheckout(listingId: string): Promise<FormState> {
+  const account = await requireUser("/marketplace/mine");
+  if (!uuidSchema.safeParse(listingId).success) return { error: "Not found." };
+  const supabase = await createClient();
+  const { data: listing } = await supabase
+    .from("listings")
+    .select("id, seller_id, status")
+    .eq("id", listingId)
+    .maybeSingle();
+  if (!listing || listing.seller_id !== account.id || listing.status !== "pending_payment") {
+    return { error: "Not found." };
+  }
+  if (!env.stripeConfigured) return { error: "Listing payments aren't available yet." };
+  if (!(await rateLimit("listing-fee-checkout", 10, 3600, account.id))) return RATE_LIMITED;
+
+  let url: string | null = null;
+  try {
+    const session = await stripe().checkout.sessions.create({
+      mode: "payment",
+      line_items: listingFeeLineItems(),
+      metadata: { purpose: "listing_fee", listing_id: listingId, seller_id: account.id },
+      success_url: `${env.siteUrl}/marketplace/${listingId}/fee/return?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${env.siteUrl}/marketplace/${listingId}`,
+    }, { idempotencyKey: `listing-fee-${listingId}` });
+    const admin = createAdminClient();
+    await admin
+      .from("listings")
+      .update({ listing_fee_session_id: session.id })
+      .eq("id", listingId)
+      .eq("status", "pending_payment");
+    url = session.url;
+  } catch (e) {
+    const err = e as { code?: string; message?: string };
+    console.error("listing fee checkout create failed", err.code, err.message);
+  }
+  if (!url) return { error: "Couldn't start checkout. Please try again." };
+  redirect(url);
 }
 
 export async function updateListing(id: string, _: FormState, formData: FormData): Promise<FormState> {

@@ -4,6 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validation";
 import { ActionForm } from "@/components/action-form";
+import { TextArea } from "@/components/fields";
+import { fileReport } from "@/app/marketplace/actions";
 import { sendMessage } from "../actions";
 import { AutoRefresh } from "./auto-refresh";
 
@@ -61,6 +63,20 @@ export default async function ConversationPage({ params }: PageProps<"/messages/
         </label>
         <textarea id="body" name="body" required maxLength={2000} className="input min-h-20" placeholder="Write a message…" />
       </ActionForm>
+      <p className="text-sm text-gray-600">
+        If something is wrong, you can report this conversation. An admin can read the conversation to investigate a
+        report.
+      </p>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-gray-500">Report this conversation</summary>
+        <div className="mt-2">
+          <ActionForm action={fileReport} submitLabel="Send report" buttonClassName="btn-secondary w-full">
+            <input type="hidden" name="targetType" value="message" />
+            <input type="hidden" name="targetId" value={id} />
+            <TextArea label="What's wrong?" name="reason" required minLength={5} maxLength={1000} hint="For example: suspected scam, harassment, asking to pay outside the site." />
+          </ActionForm>
+        </div>
+      </details>
     </div>
   );
 }

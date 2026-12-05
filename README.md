@@ -4,7 +4,7 @@ A mobile-first web app (installable on iPhone from Safari via "Add to Home Scree
 
 - **Feis calendar:** upcoming feiseanna, each linking to its official registration site.
 - **School directory:** schools claim their listing; the platform admin verifies them by hand.
-- **Dress & gear marketplace:** listings with photos, buyer–seller messaging, and Stripe checkout with a 7% platform fee.
+- **Dress & gear marketplace:** listings with photos, buyer–seller messaging, and Stripe checkout with a flat $8 listing fee and no fee charged as a share of a sale.
 - **Accounts:** parents and school admins (admins must use an authenticator app), plus private dancer profiles owned by parents.
 
 Stack: Next.js 16, Supabase (Postgres, Auth, Storage), Stripe Connect, Tailwind. See [SECURITY.md](SECURITY.md) for the security model, review and remaining risks.
@@ -28,7 +28,7 @@ Stack: Next.js 16, Supabase (Postgres, Auth, Storage), Stripe Connect, Tailwind.
 7. **Project Settings → API Keys:** you'll copy the **Project URL**, the **Publishable key** and the **Secret key** into Step 2. Never paste the secret key anywhere else.
 
 ### Step 2 — Hosting
-- **Vercel (Hobby, free)** is fine for private testing. Its free plan is for **non-commercial use only**, though, so before you charge the 7% fee you need **Vercel Pro (paid)** or a host whose free plan allows commercial use, such as Netlify. Check their current terms.
+- **Vercel (Hobby, free)** is fine for private testing. Its free plan is for **non-commercial use only**, though, so before you charge the $8 listing fee you need **Vercel Pro (paid)** or a host whose free plan allows commercial use, such as Netlify. Check their current terms.
 - On Vercel: **Add New → Project → Import** this GitHub repo → under **Environment Variables**, add each line from `.env.example` with your real values → **Deploy**.
 - Put the address Vercel gives you into `SITE_URL`, and into Supabase Step 5.
 
@@ -66,5 +66,5 @@ TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm run t
 RLS tests run against plain Postgres using `tests/rls/supabase-shim.sql`. Never run the shim against a real Supabase project.
 
 **Pricing decisions.**
-- The fee is 7% of item plus shipping, with a minimum price of 10.00. Below roughly $10, Stripe's fixed per-payment fee makes small sales poor value.
-- Checkout uses **direct charges**, so the seller pays Stripe's processing fee, the platform keeps the full 7%, and Stripe handles negative balances. There are no per-account Connect fees with this setup; check Stripe's current Connect pricing.
+- The listing fee is a flat $8 charged at listing, and the listing stays up until the item sells. No fee is charged as a share of a sale, with a minimum price of 10.00.
+- Checkout uses **direct charges**, so the seller pays Stripe's processing fee, and Stripe handles negative balances. There are no per-account Connect fees with this setup; check Stripe's current Connect pricing.

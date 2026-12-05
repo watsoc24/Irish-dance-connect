@@ -37,7 +37,7 @@ export default async function PayoutsPage() {
             verify your identity. We never see these.
           </p>
           <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
-            <li>Platform fee: 5% of each sale (item + shipping).</li>
+            <li>Listing fee: a flat $8 charged at listing, with no fee charged as a share of a sale.</li>
             <li>Stripe also charges its standard card processing fee, deducted from your payout.</li>
           </ul>
           <ActionForm action={startPayoutOnboarding} submitLabel={seller ? "Continue Stripe setup" : "Set up payouts with Stripe"}>

@@ -4,13 +4,13 @@ import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { signedPhotoUrls } from "@/lib/photos";
 import { categoryLabel, conditionLabel, uuidSchema } from "@/lib/validation";
-import { formatMoney, platformFeeCents } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 import { env } from "@/lib/env";
 import { ActionForm } from "@/components/action-form";
 import { TextArea } from "@/components/fields";
 import { startConversation } from "@/app/messages/actions";
 import { buyListing } from "@/app/orders/actions";
-import { fileReport } from "../actions";
+import { fileReport, startListingFeeCheckout } from "../actions";
 
 export const metadata = { title: "Listing" };
 
@@ -61,7 +61,9 @@ export default async function ListingPage({ params }: PageProps<"/marketplace/[i
             ? `+ ${formatMoney(listing.shipping_cents, listing.currency)} shipping (within ${listing.country})`
             : "Local pickup / no shipping charge"}
         </p>
-        {listing.status !== "active" ? <span className="badge mt-2">{listing.status}</span> : null}
+        {listing.status !== "active" ? (
+          <span className="badge mt-2">{listing.status === "pending_payment" ? "Not published yet" : listing.status}</span>
+        ) : null}
       </div>
 
       <dl className="card grid grid-cols-2 gap-2 text-sm">
@@ -80,6 +82,21 @@ export default async function ListingPage({ params }: PageProps<"/marketplace/[i
       </dl>
 
       {listing.description ? <p className="whitespace-pre-line text-gray-800">{listing.description}</p> : null}
+
+      {isOwner && listing.status === "pending_payment" ? (
+        <div className="card space-y-2">
+          <h2 className="font-semibold">Publish your listing</h2>
+          <p className="text-sm text-gray-700">
+            This listing is not visible to buyers yet. A flat $8 listing fee publishes it, it stays up until it sells,
+            and no fee is charged as a share of the sale.
+          </p>
+          {env.stripeConfigured ? (
+            <ActionForm action={startListingFeeCheckout.bind(null, id)} submitLabel="Pay the $8 listing fee" pendingLabel="Opening secure checkout…" />
+          ) : (
+            <p className="text-sm text-gray-600">Listing payments are not available yet.</p>
+          )}
+        </div>
+      ) : null}
 
       {isOwner ? (
         <div className="grid grid-cols-2 gap-2">
@@ -134,12 +151,6 @@ export default async function ListingPage({ params }: PageProps<"/marketplace/[i
           </details>
         </>
       )}
-      {isOwner ? (
-        <p className="text-xs text-gray-500">
-          When this sells online, a 5% platform fee ({formatMoney(platformFeeCents(total), listing.currency)}) is
-          deducted, plus Stripe&apos;s own card processing fee.
-        </p>
-      ) : null}
     </div>
   );
 }

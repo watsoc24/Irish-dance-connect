@@ -39,12 +39,14 @@ const ids = {
   childB: randomUUID(),
   listingA: randomUUID(),
   listingRemoved: randomUUID(),
+  listingPending: randomUUID(),
   conversation: randomUUID(),
   order: randomUUID(),
   claim: randomUUID(),
   feisPublished: randomUUID(),
   feisPending: randomUUID(),
   report: randomUUID(),
+  messageReport: randomUUID(),
   choreoX: randomUUID(),
   questionA: randomUUID(),
   questionHidden: randomUUID(),
@@ -154,8 +156,9 @@ beforeAll(async () => {
     await setup.query(
       `insert into public.listings (id, seller_id, title, category, size_label, price_cents, condition, city, region, status) values
         ($1, $2, 'Solo dress A', 'solo_dress', '10-12y', 25000, 'good', 'Boston', 'MA', 'active'),
-        ($3, $4, 'Removed wig', 'wig', 'One size', 3000, 'good', 'Chicago', 'IL', 'removed')`,
-      [ids.listingA, u.parentA, ids.listingRemoved, u.parentB],
+        ($3, $4, 'Removed wig', 'wig', 'One size', 3000, 'good', 'Chicago', 'IL', 'removed'),
+        ($5, $2, 'Unpaid dress', 'solo_dress', '8-10y', 20000, 'good', 'Boston', 'MA', 'pending_payment')`,
+      [ids.listingA, u.parentA, ids.listingRemoved, u.parentB, ids.listingPending],
     );
     await setup.query(
       `insert into public.listing_photos (listing_id, owner_id, storage_path) values ($1, $2, $3), ($4, $5, $6)`,
@@ -196,6 +199,10 @@ beforeAll(async () => {
     await setup.query(
       `insert into public.reports (id, reporter_id, target_type, target_id, reason) values ($1, $2, 'listing', $3, 'Photo shows a child')`,
       [ids.report, u.parentA, ids.listingRemoved],
+    );
+    await setup.query(
+      `insert into public.reports (id, reporter_id, target_type, target_id, reason) values ($1, $2, 'message', $3, 'Seller asked me to pay by gift card')`,
+      [ids.messageReport, u.parentB, ids.conversation],
     );
     await setup.query(
       `insert into public.parent_questions (id, author_id, title, body, category, is_hidden) values
@@ -964,7 +971,9 @@ describe("parent questions and replies (Ask a Parent)", () => {
 
 describe("reports and internal functions", () => {
   it("users cannot read other users' reports", async () => {
-    expect(await as({ id: u.parentB }, (q) => q("select id from public.reports"))).toEqual([]);
+    // Scoped to ParentA's listing report: ParentB now also owns the
+    // message report fixture below, which ParentB may read as its own.
+    expect(await as({ id: u.parentB }, (q) => q("select id from public.reports where id = $1", [ids.report]))).toEqual([]);
     expect(await as({ id: u.parentA }, (q) => q("select id from public.reports"))).toHaveLength(1);
   });
 
@@ -977,5 +986,94 @@ describe("reports and internal functions", () => {
 
   it("private schema tables are not reachable", async () => {
     await expect(as({ id: u.parentA }, (q) => q("select * from private.rate_limit_hits"))).rejects.toThrow(DENIED);
+  });
+});
+
+describe("listing fee (pending_payment listings)", () => {
+  it("a seller can insert their own listing with status 'pending_payment'", async () => {
+    const rows = await as({ id: u.parentB }, (q) =>
+      q(
+        `insert into public.listings (title, category, size_label, price_cents, condition, city, region, status)
+         values ('Unpaid ghillies', 'soft_shoes', '5', 2000, 'good', 'X', 'Y', 'pending_payment') returning status, seller_id`,
+      ),
+    );
+    expect(rows[0]).toEqual({ status: "pending_payment", seller_id: u.parentB });
+  });
+
+  it("a stranger cannot read a pending_payment listing", async () => {
+    const rows = await as({ id: u.stranger }, (q) =>
+      q("select id from public.listings where id = $1", [ids.listingPending]),
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("the seller cannot update their pending listing to 'active'", async () => {
+    await expect(
+      as({ id: u.parentA }, (q) =>
+        q("update public.listings set status = 'active' where id = $1", [ids.listingPending]),
+      ),
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("the seller can update their pending listing to 'removed'", async () => {
+    const id = randomUUID();
+    await pool.query(
+      `insert into public.listings (id, seller_id, title, category, size_label, price_cents, condition, city, region, status)
+       values ($1, $2, 'Unpaid wig', 'wig', 'S', 2000, 'good', 'X', 'Y', 'pending_payment')`,
+      [id, u.parentA],
+    );
+    const rows = await as({ id: u.parentA }, (q) =>
+      q("update public.listings set status = 'removed' where id = $1 returning id", [id]),
+    );
+    expect(rows).toHaveLength(1);
+    await pool.query("delete from public.listings where id = $1", [id]);
+  });
+
+  it("a platform admin can update a pending listing to 'active'", async () => {
+    const id = randomUUID();
+    await pool.query(
+      `insert into public.listings (id, seller_id, title, category, size_label, price_cents, condition, city, region, status)
+       values ($1, $2, 'Unpaid shoes', 'hard_shoes', '5', 2000, 'good', 'X', 'Y', 'pending_payment')`,
+      [id, u.parentA],
+    );
+    const rows = await as({ id: u.platformAdmin, aal: "aal2" }, (q) =>
+      q("update public.listings set status = 'active' where id = $1 returning id", [id]),
+    );
+    expect(rows).toHaveLength(1);
+    await pool.query("delete from public.listings where id = $1", [id]);
+  });
+});
+
+describe("conversation reports", () => {
+  it("a member can insert a report with target_type 'message' aimed at a conversation they are in", async () => {
+    const rows = await as({ id: u.parentB }, (q) =>
+      q(
+        `insert into public.reports (target_type, target_id, reason)
+         values ('message', $1, 'Asked me to pay outside the site') returning reporter_id, target_type`,
+        [ids.conversation],
+      ),
+    );
+    expect(rows[0]).toEqual({ reporter_id: u.parentB, target_type: "message" });
+  });
+
+  it("a non-admin member cannot read another member's report", async () => {
+    const rows = await as({ id: u.parentA }, (q) =>
+      q("select id from public.reports where id = $1", [ids.messageReport]),
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("the platform admin can read another member's report", async () => {
+    const rows = await as({ id: u.platformAdmin, aal: "aal2" }, (q) =>
+      q("select id from public.reports where id = $1", [ids.messageReport]),
+    );
+    expect(rows).toHaveLength(1);
+  });
+
+  it("the platform admin, through the authenticated role, still cannot read messages in a conversation they are not part of", async () => {
+    const rows = await as({ id: u.platformAdmin, aal: "aal2" }, (q) =>
+      q("select id from public.messages where conversation_id = $1", [ids.conversation]),
+    );
+    expect(rows).toEqual([]);
   });
 });

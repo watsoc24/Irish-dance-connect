@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseMoneyToCents, platformFeeCents } from "@/lib/money";
+import { parseMoneyToCents } from "@/lib/money";
 import { safeNext } from "@/lib/safe-redirect";
 import { buildCsp } from "@/lib/csp";
 import { claimSchema, feisSchema, listingSchema, questionSchema, replySchema, searchTerm, signUpSchema } from "@/lib/validation";
@@ -7,17 +7,7 @@ import { QUESTION_CATEGORIES } from "@/lib/parent-questions";
 import { findRegion, regionMatches } from "@/lib/idtana-regions";
 import { formatMiles, haversineMiles, isValidZip, normalizeZip, sortSchoolsByDistance } from "@/lib/geo";
 
-describe("platform fee", () => {
-  it("is 5% rounded to the nearest cent", () => {
-    expect(platformFeeCents(10000)).toBe(500);
-    expect(platformFeeCents(2500)).toBe(125);
-    expect(platformFeeCents(1999)).toBe(100); // 99.95 -> 100
-  });
-  it("rejects invalid amounts", () => {
-    expect(() => platformFeeCents(0)).toThrow();
-    expect(() => platformFeeCents(10.5)).toThrow();
-  });
-});
+// The percentage platform fee was removed on Dec 4, 2026 and replaced by a flat listing fee (the listing fee has its own tests elsewhere).
 
 describe("money parsing", () => {
   it("parses prices", () => {

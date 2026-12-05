@@ -23,7 +23,8 @@ export default async function MyListingsPage() {
               <Link href={`/marketplace/${l.id}`} className="card flex items-center justify-between">
                 <span className="font-medium">{l.title}</span>
                 <span className="text-sm text-gray-500">
-                  {formatMoney(l.price_cents, l.currency)} · <span className="badge">{l.status}</span>
+                  {formatMoney(l.price_cents, l.currency)} ·{" "}
+                  <span className="badge">{l.status === "pending_payment" ? "Not published yet" : l.status}</span>
                 </span>
               </Link>
             </li>

@@ -22,16 +22,23 @@ export default async function EditListingPage({ params }: PageProps<"/marketplac
       <div className="card">
         <ActionForm action={updateListing.bind(null, id)} submitLabel="Save changes">
           <ListingFields listing={listing} />
-          <Select
-            label="Status"
-            name="status"
-            options={[
-              ["active", "Active (for sale)"],
-              ["sold", "Sold elsewhere"],
-              ["removed", "Removed (hidden)"],
-            ]}
-            defaultValue={listing.status}
-          />
+          {listing.status === "pending_payment" ? (
+            <p className="text-sm text-gray-600">
+              This listing is not published yet. Pay the listing fee on the listing page to publish it; saving here
+              keeps it unpublished.
+            </p>
+          ) : (
+            <Select
+              label="Status"
+              name="status"
+              options={[
+                ["active", "Active (for sale)"],
+                ["sold", "Sold elsewhere"],
+                ["removed", "Removed (hidden)"],
+              ]}
+              defaultValue={listing.status}
+            />
+          )}
         </ActionForm>
       </div>
     </div>

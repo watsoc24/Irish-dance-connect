@@ -174,6 +174,13 @@ export default async function AdminPage() {
                 <Link href={`/marketplace/${r.target_id}`} className="link">
                   View listing
                 </Link>
+              ) : r.target_type === "message" ? (
+                <>
+                  {r.target_id}{" "}
+                  <Link href={`/admin/reports/${r.id}`} className="link">
+                    View reported conversation
+                  </Link>
+                </>
               ) : (
                 r.target_id
               )}

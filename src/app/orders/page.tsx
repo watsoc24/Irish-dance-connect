@@ -44,7 +44,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
       </p>
       <p className="text-sm text-gray-500">
         {formatMoney(o.amount_cents, o.currency)}
-        {sale ? ` (platform fee ${formatMoney(o.platform_fee_cents, o.currency)})` : ""} ·{" "}
+        {sale && o.platform_fee_cents > 0 ? ` (platform fee ${formatMoney(o.platform_fee_cents, o.currency)})` : ""} ·{" "}
         <span className="badge">{o.status}</span> · {new Date(o.created_at).toLocaleDateString()}
       </p>
     </li>

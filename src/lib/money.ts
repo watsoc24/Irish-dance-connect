@@ -1,14 +1,7 @@
-/** Platform fee: 5% of the amount the buyer pays (item + shipping). */
-export const PLATFORM_FEE_BPS = 500;
-/** Minimum item price. Below ~$10 the 5% fee doesn't cover typical card costs. */
+/** Minimum item price. */
 export const MIN_PRICE_CENTS = 1000;
 export const MAX_PRICE_CENTS = 500000;
 export const MAX_SHIPPING_CENTS = 10000;
-
-export function platformFeeCents(totalCents: number): number {
-  if (!Number.isInteger(totalCents) || totalCents <= 0) throw new Error("Invalid amount");
-  return Math.round((totalCents * PLATFORM_FEE_BPS) / 10_000);
-}
 
 export const COUNTRIES = [
   { code: "US", name: "United States", currency: "usd" },

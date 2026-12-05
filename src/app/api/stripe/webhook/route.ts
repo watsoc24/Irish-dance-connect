@@ -40,6 +40,20 @@ export async function POST(request: NextRequest) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
+        if (session.metadata?.purpose === "listing_fee") {
+          // Listing fee checkout (platform account). Activate only the
+          // exact pending listing whose recorded session this is; the
+          // return route does the same update, so a second run is a no-op.
+          if (session.payment_status === "paid" && session.metadata.listing_id) {
+            await admin
+              .from("listings")
+              .update({ status: "active", listing_fee_paid_at: new Date().toISOString() })
+              .eq("id", session.metadata.listing_id)
+              .eq("status", "pending_payment")
+              .eq("listing_fee_session_id", session.id);
+          }
+          break;
+        }
         if (session.mode === "subscription") {
           // Premium checkout (platform account). The subscription
           // lifecycle events below keep the row current; this records

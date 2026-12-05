@@ -36,7 +36,7 @@ export async function startPayoutOnboarding(_: FormState, formData: FormData): P
       // Connect integrations to create accounts with the v1 API. The values
       // below are the v2 equivalents of the old v1 controller settings:
       // full dashboard; Stripe collects its processing fees directly from
-      // the seller (so the application fee stays exactly our 5%); Stripe,
+      // the seller; Stripe,
       // not the platform, is liable for negative balances; and because
       // losses sit with Stripe, Stripe also collects KYC requirements.
       const created = await stripe().v2.core.accounts.create(
