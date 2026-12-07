@@ -752,7 +752,7 @@ describe("school inquiries (Email this school form)", () => {
   it("only the school's own admins and the platform team can read its inquiries", async () => {
     expect(await as({ id: u.schoolAdmin }, (q) => q("select id from public.school_inquiries"))).toHaveLength(1);
     expect(await as({ id: u.claimant, aal: "aal2" }, (q) => q("select id from public.school_inquiries"))).toEqual([]);
-    expect(await as({ id: u.platformAdmin }, (q) => q("select id from public.school_inquiries"))).toHaveLength(1);
+    expect(await as({ id: u.platformAdmin, aal: "aal2" }, (q) => q("select id from public.school_inquiries"))).toHaveLength(1);
   });
 
   it("nobody can rewrite an inquiry through the API, not even the school", async () => {
