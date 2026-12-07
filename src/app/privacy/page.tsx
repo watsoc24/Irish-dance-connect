@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <article className="space-y-4 text-gray-800">
       <h1 className="page-title">Privacy notice</h1>
-      <p>Last updated: December 4, 2026</p>
+      <p>Last updated: December 7, 2026</p>
       <p>
         Irish Dance Connect is operated by Sevenfold Holdings LLC, an Ohio limited liability company. Contact:
         hello@irishdanceconnect.com

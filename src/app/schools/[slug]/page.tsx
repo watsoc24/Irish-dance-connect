@@ -365,8 +365,9 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
             It is not an endorsement by CLRG, IDTANA, or any governing body.
           </p>
           <p className="text-sm text-gray-600">
-            Is this your school? Claiming is free. It gives you control of this listing, the Verified badge, fields
-            for your beginner and trial class details, and a display for your teachers&apos; verified credentials.
+            Is this your school? Claiming is free. It gives you control of this listing, the Verified badge, an
+            inquiry form so parents can reach you from this profile, fields for your beginner and trial class
+            details, and a display for your teachers&apos; verified credentials.
           </p>
           <Link href={`/schools/claim?school=${school.id}`} className="btn-secondary w-full">
             Is this your school? Claim it
