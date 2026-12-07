@@ -12,19 +12,18 @@ export type SchoolPlace = {
 };
 
 /**
- * Layer 1 title pattern: the school's name, then city and region together
- * (the place phrasing name and near me searches match against). A part is
- * named once even when city and region are the same text, and the country
- * stands in when neither is stored.
+ * Layer 1 title pattern (Step 3 copy pack C1, Editor's ruling Dec 6, 2026):
+ * "[School Name] | Irish Dance School in [City], [Region]", with the region
+ * rendered as stored. Where region is not held, the title names the city
+ * alone; where city is not held either, the title is the school name alone.
+ * No title ever renders an empty segment or a doubled separator.
  */
 export function profileTitle(school: SchoolPlace): string {
-  const parts: string[] = [];
-  for (const part of [school.city, school.region]) {
-    const value = part?.trim();
-    if (value && !parts.some((p) => p.toLowerCase() === value.toLowerCase())) parts.push(value);
-  }
-  if (!parts.length && school.country?.trim()) parts.push(school.country.trim());
-  return parts.length ? `${school.name}, ${parts.join(", ")}` : school.name;
+  const place = [school.city, school.region]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+  return place ? `${school.name} | Irish Dance School in ${place}` : school.name;
 }
 
 export type CompletenessInput = {

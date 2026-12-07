@@ -12,6 +12,16 @@ function placeOf(school: { city: string | null; region: string | null; country: 
   return [school.city, school.region, school.country].filter(Boolean).join(", ");
 }
 
+/** "January 30, 2027" from an ISO date string, for the C4 hosted feis anchor. */
+function formatFeisDate(isoDate: string): string {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export async function generateMetadata({ params }: PageProps<"/schools/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   if (!/^[a-z0-9-]{1,140}$/.test(slug)) return { title: "School" };
@@ -216,7 +226,7 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
         ) : null}
         {school.public_email ? (
           <p>
-            Email:{" "}
+            Public email:{" "}
             <a href={`mailto:${school.public_email}`} className="link break-all">
               {school.public_email}
             </a>
@@ -307,9 +317,8 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
             {events.map((e) => (
               <li key={e.id} className="card text-sm">
                 <Link href={`/feis/${e.id}`} className="link font-medium">
-                  {e.name}
+                  {e.name}, {formatFeisDate(e.starts_on)}
                 </Link>{" "}
-                · {e.starts_on}{" "}
                 <a href={e.registration_url} target="_blank" rel="noopener noreferrer nofollow" className="link">
                   Register ↗
                 </a>

@@ -7,23 +7,28 @@ import {
   trialTypeLabel,
 } from "@/lib/validation";
 
-describe("profileTitle (Layer 1 title pattern)", () => {
-  it("carries city and region together", () => {
+describe("profileTitle (Layer 1 title pattern, Step 3 pack C1)", () => {
+  it("uses the pipe form with city and region", () => {
     expect(profileTitle({ name: "Keane O'Brien Academy", city: "Braintree", region: "Massachusetts", country: "US" })).toBe(
-      "Keane O'Brien Academy, Braintree, Massachusetts",
+      "Keane O'Brien Academy | Irish Dance School in Braintree, Massachusetts",
     );
   });
 
-  it("names a place once when city and region are the same text", () => {
+  it("renders region as stored, even when city and region are the same text", () => {
     expect(profileTitle({ name: "City School", city: "New York", region: "New York", country: "US" })).toBe(
-      "City School, New York",
+      "City School | Irish Dance School in New York, New York",
     );
   });
 
-  it("falls back to region, then country, then the name alone", () => {
-    expect(profileTitle({ name: "A", city: null, region: "Ohio", country: "US" })).toBe("A, Ohio");
-    expect(profileTitle({ name: "A", city: null, region: null, country: "Canada" })).toBe("A, Canada");
+  it("falls back to whichever place is held, then the name alone", () => {
+    expect(profileTitle({ name: "A", city: "Austin", region: null, country: "US" })).toBe("A | Irish Dance School in Austin");
+    expect(profileTitle({ name: "A", city: null, region: "Ohio", country: "US" })).toBe("A | Irish Dance School in Ohio");
+    expect(profileTitle({ name: "A", city: null, region: null, country: "Canada" })).toBe("A");
     expect(profileTitle({ name: "A", city: null, region: null, country: null })).toBe("A");
+  });
+
+  it("never renders an empty segment for blank strings", () => {
+    expect(profileTitle({ name: "A", city: "  ", region: "", country: null })).toBe("A");
   });
 });
 
