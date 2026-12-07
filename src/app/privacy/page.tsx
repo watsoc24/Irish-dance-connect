@@ -29,6 +29,10 @@ export default function PrivacyPage() {
           affiliated with the school or business, plus any profile content you manage after a claim is approved.
         </li>
         <li>
+          School inquiries you send: your name, email address, and the message you write to a school. We store the
+          inquiry and show it to that school&apos;s admins.
+        </li>
+        <li>
           Order records (item, amount, status). Card and bank details are handled by Stripe, not us. If you sell,
           Stripe collects information from you directly, including identity, tax, and bank information, to verify you
           and pay you, under Stripe&apos;s own privacy policy. We receive your payout status and limited account
@@ -53,6 +57,10 @@ export default function PrivacyPage() {
           Messages are visible only to the two people in the conversation, except that we may access a conversation you
           report to us, or one we need to investigate for abuse or a safety concern.
         </li>
+        <li>
+          A school inquiry is visible to you and to the admins of the school you sent it to. We may also send it to
+          the school&apos;s public email address, and the school keeps the copy it receives.
+        </li>
         <li>Dancer profiles are visible only to the parent or guardian who created them.</li>
       </ul>
       <h2 className="font-semibold">Photos</h2>
@@ -65,7 +73,8 @@ export default function PrivacyPage() {
         You can delete your account at any time from your Account page. This removes your profile, dancer profiles,
         listings, photos, and messages. Order records are kept without your name where required for accounting, for as
         long as tax and accounting law requires. Stripe keeps its own records under its policy, and deleting your
-        account here does not delete Stripe&apos;s records. You can view and edit your information from your Account
+        account here does not delete Stripe&apos;s records. Deleting your account does not recall an inquiry a school
+        has already received. You can view and edit your information from your Account
         page, and you can ask us for a copy or a correction at hello@irishdanceconnect.com.
       </p>
       <h2 className="font-semibold">Service providers</h2>
