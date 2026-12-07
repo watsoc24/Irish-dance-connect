@@ -10,9 +10,9 @@ import { JsonLd } from "@/components/json-ld";
 import { FeisRegistrationStatus } from "@/components/feis-registration-status";
 
 export const metadata: Metadata = {
-  title: "Feis Calendar: Upcoming Irish Dance Competitions",
+  title: "Feis Schedule and Calendar 2027: Upcoming Irish Dance Competitions, Dates and Registration Status",
   description:
-    "Browse upcoming feiseanna and Irish dance competitions across the United States and Canada, with dates, venues and a direct link to each organizer's official registration page. Updated weekly.",
+    "Irish dance feis schedule and calendar for 2027: upcoming competitions with dates, venues, and registration status where organizers publish it, refreshed weekly.",
   alternates: { canonical: "/feis" },
 };
 
@@ -58,6 +58,34 @@ export default async function FeisPage({ searchParams }: PageProps<"/feis">) {
   const events = region ? (data ?? []).filter((e) => regionMatches(e.region, region)) : (data ?? []);
   const hasFilter = Boolean(q || region || from);
 
+  // Orientation paragraph counts (Step 0, A3): rendered from the live
+  // totals at request time, never baked in, so the printed numbers are
+  // the live count that day. The geographic span names Canada only
+  // while a Canadian feis is actually listed. If a total cannot be
+  // read, the paragraph takes the pack's unnumbered form.
+  const { data: allUpcoming } = await supabase
+    .from("feis_events")
+    .select("country")
+    .eq("status", "published")
+    .gte("ends_on", today)
+    .limit(500);
+  const feisTotal = allUpcoming ? allUpcoming.length : null;
+  const hasCanada = (allUpcoming ?? []).some((e) => (e.country ?? "").toLowerCase().includes("canada"));
+  const { count: schoolTotal } = await supabase.from("schools").select("id", { count: "exact", head: true });
+  const orientation = (() => {
+    const lead =
+      "Every upcoming feis we can verify, with its date, venue, and registration status where the feis publishes one.";
+    if (feisTotal === null || schoolTotal === null) {
+      return `${lead} The calendar is refreshed every week, and the school directory is searchable by ZIP code.`;
+    }
+    const span = hasCanada ? "the United States and Canada" : "the United States";
+    const feisSentence =
+      feisTotal === 1
+        ? `1 feis is listed today, across ${span}, and the calendar is refreshed every week.`
+        : `${feisTotal} feiseanna are listed today, across ${span}, and the calendar is refreshed every week.`;
+    return `${lead} ${feisSentence} Looking for a school instead? The school directory lists ${schoolTotal} schools, searchable by ZIP code.`;
+  })();
+
   // Structured data for the unfiltered calendar only: an ItemList of the
   // upcoming Events exactly as stored, each pointing at its own detail
   // page here (which carries the same Event data plus the registration
@@ -101,7 +129,8 @@ export default async function FeisPage({ searchParams }: PageProps<"/feis">) {
   return (
     <div className="space-y-4">
       {eventsJsonLd ? <JsonLd data={eventsJsonLd} /> : null}
-      <h1 className="page-title">Feis calendar</h1>
+      <h1 className="page-title">Feis schedule and calendar</h1>
+      <p className="text-sm text-gray-600">{orientation}</p>
       {sp.submitted ? (
         <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-900">
           Thanks! Your event will appear once it&apos;s been reviewed.

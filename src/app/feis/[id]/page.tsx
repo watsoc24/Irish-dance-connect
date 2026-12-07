@@ -14,6 +14,16 @@ function formatRange(start: string, end: string) {
   return `${s} – ${new Date(`${end}T00:00:00Z`).toLocaleDateString("en", opts)}`;
 }
 
+/** Full "Month D, YYYY" form used by the Step 0 status lines and title suffix. */
+function formatFullDate(isoDate: string) {
+  return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 type FeisRow = {
   id: string;
   name: string;
@@ -26,6 +36,7 @@ type FeisRow = {
   registration_url: string;
   registration_closes_on: string | null;
   registration_status: string | null;
+  registration_checked_at?: string | null;
   dancer_cap: number | null;
   schools: { name: string; slug: string } | { name: string; slug: string }[] | null;
 };
@@ -35,7 +46,7 @@ async function getFeis(id: string): Promise<FeisRow | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("feis_events")
-    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, registration_closes_on, registration_status, dancer_cap, schools(name, slug)")
+    .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, registration_closes_on, registration_status, registration_checked_at, dancer_cap, schools(name, slug)")
     .eq("id", id)
     .eq("status", "published")
     .maybeSingle();
@@ -56,6 +67,17 @@ export async function generateMetadata({ params }: PageProps<"/feis/[id]">): Pro
   const feis = await getFeis(id);
   if (!feis) return { title: "Feis" };
   const place = [feis.city, feis.region].filter(Boolean).join(", ");
+  // Step 0 title suffix: where a registration close date is held, the
+  // title takes the pack's data-driven suffix form; where none is
+  // held, the title stays in its existing form.
+  if (feis.registration_closes_on) {
+    const year = feis.starts_on.slice(0, 4);
+    return {
+      title: `${feis.name} ${year} | ${formatFullDate(feis.starts_on)}${place ? `, ${place}` : ""} | Registration closes ${formatFullDate(feis.registration_closes_on)}`,
+      description: `${feis.name} is an Irish dance competition on ${formatRange(feis.starts_on, feis.ends_on)}${placeOf(feis) ? ` at ${placeOf(feis)}` : ""}. Dates, venue and a direct link to the organizer's official registration page.`,
+      alternates: { canonical: `/feis/${feis.id}` },
+    };
+  }
   return {
     title: `${feis.name}: ${formatRange(feis.starts_on, feis.ends_on)}${place ? ` in ${place}` : ""}`,
     description: `${feis.name} is an Irish dance competition on ${formatRange(feis.starts_on, feis.ends_on)}${placeOf(feis) ? ` at ${placeOf(feis)}` : ""}. Dates, venue and a direct link to the organizer's official registration page.`,
@@ -151,6 +173,11 @@ export default async function FeisDetailPage({ params }: PageProps<"/feis/[id]">
       ) : (
         <>
           <FeisRegistrationStatus feis={feis} />
+          {feis.registration_checked_at ? (
+            <p className="text-sm text-gray-500">
+              Registration status last checked {formatFullDate(feis.registration_checked_at.slice(0, 10))}.
+            </p>
+          ) : null}
           <a href={feis.registration_url} target="_blank" rel="noopener noreferrer nofollow" className="btn w-full">
             Register on organizer&apos;s site ↗
           </a>

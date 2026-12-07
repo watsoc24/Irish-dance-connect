@@ -72,9 +72,15 @@ export default async function FeisByStatePage({ params }: PageProps<"/feis/state
         <h1 className="page-title">Irish dance competitions in {state.name}</h1>
         {events.length ? (
           <p className="text-gray-600">
-            Upcoming Irish dance competitions in {state.name}: {events.length}{" "}
-            {events.length === 1 ? "feis" : "feiseanna"} listed, from {formatRange(events[0].starts_on, events[0].starts_on)}{" "}
-            to {formatRange(latestEnd as string, latestEnd as string)}.
+            Upcoming Irish dance competitions in {state.name}:{" "}
+            {events.length === 1 ? (
+              <>1 feis listed, on {formatRange(events[0].starts_on, events[0].starts_on)}.</>
+            ) : (
+              <>
+                {events.length} feiseanna listed, from {formatRange(events[0].starts_on, events[0].starts_on)} to{" "}
+                {formatRange(latestEnd as string, latestEnd as string)}.
+              </>
+            )}{" "}
             Registration status is shown on each feis where the organizer publishes it. For lessons in {state.name},
             see{" "}
             <Link href={`/schools/state/${state.slug}`} className="link">

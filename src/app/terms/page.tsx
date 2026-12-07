@@ -20,7 +20,7 @@ export default function TermsPage() {
           to post its photos.
         </li>
         <li>
-          Listing fee: during the marketplace seeding phase, a listing costs a flat $8, charged at listing, and the
+          Listing fee: during the marketplace phase, a listing costs a flat $8, charged at listing, and the
           listing stays up until the item sells. No fee is charged as a share of a sale. Any charges Stripe itself
           makes are under Stripe&apos;s terms. Marketplace checkout is currently in test mode, and no real payment or
           fee is charged. The listing fee applies when paid listings launch, and we will update these terms and the

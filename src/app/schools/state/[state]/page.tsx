@@ -86,6 +86,37 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
   }
   const beginnerSchools = schools.filter((s) => beginnersById.has(s.id));
 
+  // City grouping (Step 4, B2): cities with at least two listed schools
+  // get a "Schools in [City]" heading; a city with one school, and
+  // schools with no city held, list without a heading of their own.
+  const byCity = new Map<string, SchoolRow[]>();
+  for (const s of schools) {
+    const city = s.city?.trim();
+    if (!city) continue;
+    byCity.set(city, [...(byCity.get(city) ?? []), s]);
+  }
+  const citySections = [...byCity.entries()]
+    .filter(([, list]) => list.length >= 2)
+    .sort(([a], [b]) => a.localeCompare(b));
+  const groupedIds = new Set(citySections.flatMap(([, list]) => list.map((s) => s.id)));
+  const ungroupedSchools = schools.filter((s) => !groupedIds.has(s.id));
+
+  const schoolCard = (s: SchoolRow) => (
+    <li key={s.id}>
+      <Link href={`/schools/${s.slug}`} className="card flex items-center justify-between gap-2">
+        <span>
+          <span className="block font-semibold">{s.name}</span>
+          <span className="block text-sm text-gray-500">
+            {[s.street_address, s.city, s.region, s.country].filter(Boolean).join(", ")}
+          </span>
+        </span>
+        {s.status === "verified" ? (
+          <span className="badge shrink-0 bg-brand-50 text-brand-700">Verified by the school</span>
+        ) : null}
+      </Link>
+    </li>
+  );
+
   return (
     <div className="space-y-4">
       <Link href="/schools" className="link">
@@ -100,6 +131,10 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
           </Link>{" "}
           to find the schools nearest you. Schools marked Verified by the school have claimed their profile and
           confirmed their details with us.
+        </p>
+        <p className="mt-1 text-gray-600">
+          Schools are listed with their city. New to Irish dance? Schools that welcome beginners show it on their
+          profile once they have claimed and completed their details.
         </p>
         {feisCount ? (
           <p className="mt-1 text-gray-600">
@@ -140,23 +175,15 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
         </section>
       ) : null}
       {schools.length ? (
-        <ul className="space-y-2">
-          {schools.map((s) => (
-            <li key={s.id}>
-              <Link href={`/schools/${s.slug}`} className="card flex items-center justify-between gap-2">
-                <span>
-                  <span className="block font-semibold">{s.name}</span>
-                  <span className="block text-sm text-gray-500">
-                    {[s.street_address, s.city, s.region, s.country].filter(Boolean).join(", ")}
-                  </span>
-                </span>
-                {s.status === "verified" ? (
-                  <span className="badge shrink-0 bg-brand-50 text-brand-700">Verified by the school</span>
-                ) : null}
-              </Link>
-            </li>
+        <div className="space-y-4">
+          {citySections.map(([city, list]) => (
+            <section key={city} aria-label={`Schools in ${city}`}>
+              <h2 className="mb-2 text-lg font-semibold">Schools in {city}</h2>
+              <ul className="space-y-2">{list.map(schoolCard)}</ul>
+            </section>
           ))}
-        </ul>
+          {ungroupedSchools.length ? <ul className="space-y-2">{ungroupedSchools.map(schoolCard)}</ul> : null}
+        </div>
       ) : (
         <p className="card text-gray-600">
           No schools are listed in {state.name} yet.{" "}
@@ -166,6 +193,19 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
           .
         </p>
       )}
+      {schools.length ? (
+        <p className="text-gray-600">
+          Not enrolled yet?{" "}
+          <Link href="/parents" className="link">
+            Ask a Parent
+          </Link>{" "}
+          is where families answer the questions every new family asks, and the{" "}
+          <Link href="/practice/fundamentals" className="link">
+            practice page&apos;s fundamentals
+          </Link>{" "}
+          show what beginners actually learn first.
+        </p>
+      ) : null}
       {others.length ? (
         <section aria-label="Schools in other states">
           <h2 className="mb-2 text-lg font-semibold">Schools in other states</h2>

@@ -320,6 +320,15 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
       ) : null}
       {school.status !== "verified" ? (
         <div className="space-y-2">
+          <p className="text-sm text-gray-600">
+            About the Verified badge: a profile marked &quot;Verified by the school&quot; has been claimed by the
+            school, and its details have been confirmed with us. The badge is Irish Dance Connect&apos;s own mark.
+            It is not an endorsement by CLRG, IDTANA, or any governing body.
+          </p>
+          <p className="text-sm text-gray-600">
+            Is this your school? Claiming is free. It gives you control of this listing, the Verified badge, fields
+            for your beginner and trial class details, and a display for your teachers&apos; verified credentials.
+          </p>
           <Link href={`/schools/claim?school=${school.id}`} className="btn-secondary w-full">
             Is this your school? Claim it
           </Link>
