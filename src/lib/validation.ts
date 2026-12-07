@@ -184,6 +184,13 @@ export const vendorClaimSchema = z.object({
   note: optionalText("Note", 1000),
 });
 
+/** "Email this school" inquiry from a claimed profile. Bounds mirror migration 20261207000000_school_inquiries. */
+export const inquirySchema = z.object({
+  senderName: text("Your name", 2, 80),
+  senderEmail: email,
+  message: text("Your message", 10, 2000),
+});
+
 export const schoolEditSchema = z.object({
   streetAddress: optionalText("Street address", 200),
   city: optionalText("City", 80),

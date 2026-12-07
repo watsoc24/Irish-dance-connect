@@ -11,8 +11,10 @@ export const metadata: Metadata = {
 // The school claim landing page: what claiming gives a school, in the
 // order a school owner weighs it. Copy passed the Editor's gate on
 // Dec 3, 2026, with the standing rule that a line publishes only when the
-// feature it describes is live. On that rule: the inquiry form section is
-// marked as coming (the form is not live yet), and the photos and monthly
+// feature it describes is live. On that rule: the inquiry form section
+// was marked as coming until the form shipped on Dec 7, 2026 (CI-034),
+// when this section took the landing copy document's present-tense text
+// and the mark came off, per the mirror rule. The photos and monthly
 // note sections are held until those features exist.
 export default function WhyClaimPage() {
   return (
@@ -44,14 +46,14 @@ export default function WhyClaimPage() {
       </section>
 
       <section className="card space-y-2">
-        <h2 className="font-semibold">2. An inquiry form on your profile (coming)</h2>
+        <h2 className="font-semibold">2. An inquiry form on your profile</h2>
         <p>
-          Claimed profiles will carry an &quot;Email this school&quot; form, so a parent who finds your school here
-          can write to it from the profile itself. That form is not live yet; until it is, your profile shows your
-          website and public email where you have given them, and parents reach you there. The details around contact
-          matter: in the BrightLocal Decisions 2026 study of local business searches, a quick response to an inquiry
-          was a top three decision factor for 22% of searchers, and clear, complete information was the single most
-          cited factor at the decision stage (32%).
+          Claimed profiles carry an &quot;Email this school&quot; form. A parent&apos;s message is relayed to the
+          email address you verify with us, and you reply from your own inbox as normal. It is the difference
+          between a parent finding your school and a parent contacting your school, and research on how people
+          choose a local business says the details around it matter: in the BrightLocal Decisions 2026 study of
+          local business searches, a quick response to an inquiry was a top three decision factor for 22% of
+          searchers, and clear, complete information was the single most cited factor at the decision stage (32%).
         </p>
       </section>
 

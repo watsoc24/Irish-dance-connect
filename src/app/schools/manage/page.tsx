@@ -75,6 +75,16 @@ type ChoreographyItem = {
   is_published: boolean;
 };
 
+type SchoolInquiry = {
+  id: string;
+  school_id: string;
+  sender_name: string;
+  sender_email: string;
+  message: string;
+  emailed_at: string | null;
+  created_at: string;
+};
+
 /** Add/edit fields for one choreography item (prefilled when `item` is given). */
 function ChoreographyForm({
   action,
@@ -171,6 +181,27 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
     for (const row of (data ?? []) as Credentials[]) credentialsBySchool.set(row.school_id, row);
   }
 
+  // Inquiries parents sent from the public profile (migration
+  // 20261207000000). Before that migration is applied the query errors
+  // and the section simply shows none.
+  const inquiriesBySchool = new Map<string, SchoolInquiry[]>();
+  if (schools.length) {
+    const { data } = await supabase
+      .from("school_inquiries")
+      .select("id, school_id, sender_name, sender_email, message, emailed_at, created_at")
+      .in(
+        "school_id",
+        schools.map((s) => s.id),
+      )
+      .order("created_at", { ascending: false })
+      .limit(50);
+    for (const row of (data ?? []) as SchoolInquiry[]) {
+      const list = inquiriesBySchool.get(row.school_id) ?? [];
+      list.push(row);
+      inquiriesBySchool.set(row.school_id, list);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <h1 className="page-title">My school</h1>
@@ -183,6 +214,7 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
       {schools.map((s) => {
         const items = choreographyBySchool.get(s.id) ?? [];
         const cred = credentialsBySchool.get(s.id);
+        const inquiries = inquiriesBySchool.get(s.id) ?? [];
         const completeness = profileCompleteness(s, Boolean(cred?.verified_at));
         return (
           <section key={s.id} className="card space-y-3">
@@ -373,6 +405,39 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
                   defaultValue={cred?.years_teaching ?? ""}
                 />
               </ActionForm>
+            </div>
+
+            <div className="space-y-3 border-t pt-3">
+              <div>
+                <h3 className="font-semibold">Inquiries from parents</h3>
+                <p className="text-xs text-gray-500">
+                  Messages parents send from the inquiry form on your public profile. Reply from your own inbox;
+                  inquiries marked as emailed also went to your public email address.
+                </p>
+              </div>
+              {inquiries.length ? (
+                <ul className="space-y-3">
+                  {inquiries.map((q) => (
+                    <li key={q.id} className="space-y-1 rounded-xl border p-3">
+                      <p className="text-sm">
+                        <span className="font-medium">{q.sender_name}</span>{" "}
+                        <span className="text-gray-500">
+                          · {new Date(q.created_at).toLocaleDateString("en", { dateStyle: "medium" })}
+                          {q.emailed_at ? " · emailed to you" : ""}
+                        </span>
+                      </p>
+                      <p className="text-sm">
+                        <a href={`mailto:${q.sender_email}`} className="link break-all">
+                          {q.sender_email}
+                        </a>
+                      </p>
+                      <p className="whitespace-pre-line text-sm">{q.message}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-gray-500">No inquiries yet.</p>
+              )}
             </div>
 
             <div className="space-y-2 border-t pt-3">

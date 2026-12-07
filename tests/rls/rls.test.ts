@@ -50,6 +50,7 @@ const ids = {
   choreoX: randomUUID(),
   questionA: randomUUID(),
   questionHidden: randomUUID(),
+  inquiry: randomUUID(),
   replyA: randomUUID(),
   replyB: randomUUID(),
   replyHidden: randomUUID(),
@@ -148,6 +149,12 @@ beforeAll(async () => {
       ids.schoolZ,
       u.schoolAdmin,
     ]);
+    // One stored inquiry on the verified School X (migration 20261207000000).
+    await setup.query(
+      `insert into public.school_inquiries (id, school_id, sender_name, sender_email, message)
+       values ($1, $2, 'Fixture Parent', 'parent@example.test', 'Do you take beginners aged six?')`,
+      [ids.inquiry, ids.schoolX],
+    );
     await setup.query(
       `insert into public.children (id, parent_id, nickname, birth_year) values
         ($1, $2, 'ChildOfA', 2016), ($3, $4, 'ChildOfB', 2015)`,
@@ -718,6 +725,62 @@ describe("school claim build fields and credentials", () => {
         await q("update public.school_credentials set tcrg = false where school_id = $1 returning school_id", [ids.schoolY]),
       ).toEqual([]);
     });
+  });
+});
+
+describe("school inquiries (Email this school form)", () => {
+  const insert = (schoolId: string) => (q: Q) =>
+    q(
+      "insert into public.school_inquiries (school_id, sender_name, sender_email, message) values ($1, 'A Parent', 'a@example.test', 'Do you take adult beginners?')",
+      [schoolId],
+    );
+
+  it("anyone may send an inquiry to a claimed school, signed in or not", async () => {
+    await expect(as("anon", insert(ids.schoolX))).resolves.toBeDefined();
+    await expect(as({ id: u.parentA }, insert(ids.schoolX))).resolves.toBeDefined();
+  });
+
+  it("inquiries to an unclaimed school are refused", async () => {
+    await expect(as("anon", insert(ids.schoolY))).rejects.toThrow(DENIED);
+  });
+
+  it("inquiries are never publicly readable, and senders cannot read them back", async () => {
+    await expect(as("anon", (q) => q("select id from public.school_inquiries"))).rejects.toThrow(DENIED);
+    expect(await as({ id: u.parentA }, (q) => q("select id from public.school_inquiries"))).toEqual([]);
+  });
+
+  it("only the school's own admins and the platform team can read its inquiries", async () => {
+    expect(await as({ id: u.schoolAdmin }, (q) => q("select id from public.school_inquiries"))).toHaveLength(1);
+    expect(await as({ id: u.claimant, aal: "aal2" }, (q) => q("select id from public.school_inquiries"))).toEqual([]);
+    expect(await as({ id: u.platformAdmin }, (q) => q("select id from public.school_inquiries"))).toHaveLength(1);
+  });
+
+  it("nobody can rewrite an inquiry through the API, not even the school", async () => {
+    await expect(
+      as({ id: u.schoolAdmin }, (q) => q("update public.school_inquiries set emailed_at = now() where id = $1", [ids.inquiry])),
+    ).rejects.toThrow(DENIED);
+    await expect(
+      as({ id: u.platformAdmin }, (q) => q("delete from public.school_inquiries where id = $1", [ids.inquiry])),
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("the stored fields enforce the form's bounds", async () => {
+    await expect(
+      as("anon", (q) =>
+        q(
+          "insert into public.school_inquiries (school_id, sender_name, sender_email, message) values ($1, 'A Parent', 'not-an-email', 'Do you take adult beginners?')",
+          [ids.schoolX],
+        ),
+      ),
+    ).rejects.toThrow(DENIED);
+    await expect(
+      as("anon", (q) =>
+        q(
+          "insert into public.school_inquiries (school_id, sender_name, sender_email, message) values ($1, 'A Parent', 'a@example.test', 'Short')",
+          [ids.schoolX],
+        ),
+      ),
+    ).rejects.toThrow(DENIED);
   });
 });
 

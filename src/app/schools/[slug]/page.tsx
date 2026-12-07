@@ -3,10 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { JsonLd } from "@/components/json-ld";
+import { ActionForm } from "@/components/action-form";
+import { TextArea, TextField } from "@/components/fields";
 import { SITE_URL } from "@/lib/site";
 import { stateOf } from "@/lib/states";
 import { profileTitle } from "@/lib/school-profile";
 import { DANCE_LEVELS, trialTypeLabel } from "@/lib/validation";
+import { submitSchoolInquiry } from "../actions";
 
 function placeOf(school: { city: string | null; region: string | null; country: string | null }): string {
   return [school.city, school.region, school.country].filter(Boolean).join(", ");
@@ -245,6 +248,33 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
           <p className="text-gray-500">No contact details added yet.</p>
         ) : null}
       </div>
+      {school.status === "verified" ? (
+        <section className="card space-y-3 text-sm">
+          <h2 className="text-base font-semibold">Email this school</h2>
+          <p className="text-gray-600">
+            Send {school.name} a message from here: about classes, a trial, or anything else. The school replies
+            to the email address you give, from its own inbox.
+          </p>
+          <ActionForm action={submitSchoolInquiry.bind(null, school.id)} submitLabel="Send inquiry">
+            <TextField label="Your name" name="senderName" maxLength={80} autoComplete="name" />
+            <TextField
+              label="Your email"
+              name="senderEmail"
+              type="email"
+              maxLength={254}
+              autoComplete="email"
+              hint="The school replies to this address."
+            />
+            <TextArea label="Your message" name="message" maxLength={2000} rows={5} />
+            <div className="hidden" aria-hidden="true">
+              <label>
+                Website
+                <input name="website" type="text" tabIndex={-1} autoComplete="off" />
+              </label>
+            </div>
+          </ActionForm>
+        </section>
+      ) : null}
       {hasBeginnerInfo ? (
         <section className="card space-y-2 text-sm">
           <h2 className="text-base font-semibold">Beginners and trial classes</h2>

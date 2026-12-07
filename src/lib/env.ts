@@ -50,4 +50,14 @@ export const env = {
   get stripePlatformWebhookSecret() {
     return process.env.STRIPE_PLATFORM_WEBHOOK_SECRET || null;
   },
+  /**
+   * Resend API key for application email (today, the school inquiry
+   * relay in src/lib/email.ts). Optional: until it is set, inquiries
+   * are stored and shown to the school on its manage page, but no
+   * notification email is sent. Auth email does not use this key; it
+   * rides the project's custom SMTP, which is also Resend.
+   */
+  get resendApiKey() {
+    return process.env.RESEND_API_KEY || null;
+  },
 };
