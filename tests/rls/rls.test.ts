@@ -155,6 +155,13 @@ beforeAll(async () => {
        values ($1, $2, 'Fixture Parent', 'parent@example.test', 'Do you take beginners aged six?')`,
       [ids.inquiry, ids.schoolX],
     );
+    // Daily parent-search counts (migration 20261208000000): two days for
+    // the claimed School X, one day for the unclaimed School Y.
+    await setup.query(
+      `insert into public.school_profile_stats (school_id, day, profile_views, search_appearances)
+       values ($1, '2026-11-03', 5, 9), ($1, '2026-12-02', 3, 4), ($2, '2026-12-02', 7, 11)`,
+      [ids.schoolX, ids.schoolY],
+    );
     await setup.query(
       `insert into public.children (id, parent_id, nickname, birth_year) values
         ($1, $2, 'ChildOfA', 2016), ($3, $4, 'ChildOfB', 2015)`,
@@ -781,6 +788,73 @@ describe("school inquiries (Email this school form)", () => {
         ),
       ),
     ).rejects.toThrow(DENIED);
+  });
+});
+
+describe("school profile stats (parent search report)", () => {
+  it("counts are never publicly readable, and parents cannot read them", async () => {
+    await expect(as("anon", (q) => q("select school_id from public.school_profile_stats"))).rejects.toThrow(DENIED);
+    expect(await as({ id: u.parentA }, (q) => q("select school_id from public.school_profile_stats"))).toEqual([]);
+    expect(await as({ id: u.claimant, aal: "aal2" }, (q) => q("select school_id from public.school_profile_stats"))).toEqual([]);
+  });
+
+  it("a school's own admins read only their own school's counts", async () => {
+    const rows = await as({ id: u.schoolAdmin }, (q) => q("select school_id from public.school_profile_stats"));
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.school_id === ids.schoolX)).toBe(true);
+    expect(
+      await as({ id: u.schoolAdmin }, (q) =>
+        q("select school_id from public.school_profile_stats where school_id = $1", [ids.schoolY]),
+      ),
+    ).toEqual([]);
+  });
+
+  it("the platform team reads every school's counts, and only with MFA", async () => {
+    expect(await as({ id: u.platformAdmin, aal: "aal1" }, (q) => q("select school_id from public.school_profile_stats"))).toEqual([]);
+    expect(await as({ id: u.platformAdmin, aal: "aal2" }, (q) => q("select school_id from public.school_profile_stats"))).toHaveLength(3);
+  });
+
+  it("nobody can write counts through the API, not even the school or the platform team", async () => {
+    await expect(
+      as({ id: u.schoolAdmin }, (q) =>
+        q("insert into public.school_profile_stats (school_id, day, profile_views) values ($1, current_date, 100)", [ids.schoolX]),
+      ),
+    ).rejects.toThrow(DENIED);
+    await expect(
+      as({ id: u.platformAdmin, aal: "aal2" }, (q) =>
+        q("update public.school_profile_stats set profile_views = 100 where school_id = $1", [ids.schoolX]),
+      ),
+    ).rejects.toThrow(DENIED);
+    await expect(
+      as({ id: u.schoolAdmin }, (q) => q("delete from public.school_profile_stats where school_id = $1", [ids.schoolX])),
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("the recording functions are closed to API roles", async () => {
+    await expect(as("anon", (q) => q("select public.record_school_profile_view($1)", [ids.schoolX]))).rejects.toThrow(DENIED);
+    await expect(
+      as({ id: u.schoolAdmin }, (q) => q("select public.record_school_search_appearances($1)", [[ids.schoolX]])),
+    ).rejects.toThrow(DENIED);
+  });
+
+  it("the recording functions count views and appearances, once per school per call", async () => {
+    const direct = await pool.connect();
+    try {
+      await direct.query("select public.record_school_profile_view($1)", [ids.schoolZ]);
+      await direct.query("select public.record_school_profile_view($1)", [ids.schoolZ]);
+      // A repeated id in one call counts once; an id that names no school is ignored.
+      await direct.query("select public.record_school_search_appearances($1)", [
+        [ids.schoolZ, ids.schoolZ, randomUUID()],
+      ]);
+    } finally {
+      direct.release();
+    }
+    const rows = await as({ id: u.schoolAdmin }, (q) =>
+      q("select profile_views, search_appearances from public.school_profile_stats where school_id = $1 and day = current_date", [
+        ids.schoolZ,
+      ]),
+    );
+    expect(rows).toEqual([{ profile_views: 2, search_appearances: 1 }]);
   });
 });
 

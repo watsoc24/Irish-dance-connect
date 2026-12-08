@@ -220,9 +220,14 @@ export default async function ManageSchoolPage({ searchParams }: PageProps<"/sch
           <section key={s.id} className="card space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">{s.name}</h2>
-              <Link href={`/schools/${s.slug}`} className="link text-sm">
-                View public page
-              </Link>
+              <span className="flex items-center gap-3">
+                <Link href="/schools/manage/report" className="link text-sm">
+                  Parent search report
+                </Link>
+                <Link href={`/schools/${s.slug}`} className="link text-sm">
+                  View public page
+                </Link>
+              </span>
             </div>
             <ActionForm action={updateSchool.bind(null, s.id)} submitLabel="Save school details">
               <TextField label="Street address" name="streetAddress" maxLength={200} defaultValue={s.street_address ?? ""} />

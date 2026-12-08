@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isPrefetchRequest, recordProfileView } from "@/lib/profile-stats";
 import { JsonLd } from "@/components/json-ld";
 import { ActionForm } from "@/components/action-form";
 import { TextArea, TextField } from "@/components/fields";
@@ -60,6 +62,15 @@ export default async function SchoolPage({ params }: PageProps<"/schools/[slug]"
   const supabase = await createClient();
   const { data: school } = await supabase.from("schools").select("*").eq("slug", slug).maybeSingle();
   if (!school) notFound();
+  // Parent search report counting (migration 20261208000000): one
+  // recorded view per real page showing, after the response, never
+  // blocking it. Prefetches are not parents viewing the page.
+  if (!(await isPrefetchRequest())) {
+    const schoolId = school.id;
+    after(async () => {
+      await recordProfileView(schoolId);
+    });
+  }
   // Verified teacher credentials live in their own table (migration
   // 20261204000000). RLS shows anonymous readers only verified rows; the
   // explicit filter keeps that true whatever the policy does, and a

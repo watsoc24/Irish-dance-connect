@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isPrefetchRequest, recordSearchAppearances } from "@/lib/profile-stats";
 import { findState, stateMatches, statesWithCounts } from "@/lib/states";
 import { trialTypeLabel } from "@/lib/validation";
 
@@ -54,6 +56,16 @@ export default async function SchoolsByStatePage({ params }: PageProps<"/schools
   if (!result) notFound();
   const { state, schools, all } = result;
   const others = statesWithCounts(all.map((s) => s.region)).filter((x) => x.state.slug !== state.slug);
+
+  // Parent search report counting (migration 20261208000000): every
+  // school listed on this state page gains one directory appearance
+  // for the day, recorded after the response. Prefetches do not count.
+  if (schools.length && !(await isPrefetchRequest())) {
+    const shownIds = schools.map((s) => s.id);
+    after(async () => {
+      await recordSearchAppearances(shownIds);
+    });
+  }
 
   // Does this state have upcoming feiseanna? Link across when it does.
   const supabase = await createClient();

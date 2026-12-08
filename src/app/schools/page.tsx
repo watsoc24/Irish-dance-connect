@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isPrefetchRequest, recordSearchAppearances } from "@/lib/profile-stats";
 import { searchTerm } from "@/lib/validation";
 import { formatMiles, lookupZip, normalizeZip, sortSchoolsByDistance } from "@/lib/geo";
 import { statesWithCounts } from "@/lib/states";
@@ -76,6 +78,16 @@ export default async function SchoolsPage({ searchParams }: PageProps<"/schools"
   // the 200 nearest rather than the first 200 alphabetically.
   const displayRows = rows.slice(0, 200);
   const truncated = rows.length > displayRows.length;
+
+  // Parent search report counting (migration 20261208000000): every
+  // school shown in this listing gains one directory appearance for the
+  // day, recorded after the response. Prefetches do not count.
+  if (!(await isPrefetchRequest())) {
+    const shownIds = displayRows.map((r) => r.school.id);
+    after(async () => {
+      await recordSearchAppearances(shownIds);
+    });
+  }
 
   return (
     <div className="space-y-4">
