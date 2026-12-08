@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { JsonLd } from "@/components/json-ld";
 import { FeisRegistrationStatus } from "@/components/feis-registration-status";
+import { attachDeadlineStates } from "@/lib/feis-deadline";
 import { SITE_URL } from "@/lib/site";
 import { stateOf } from "@/lib/states";
 
@@ -36,6 +37,7 @@ type FeisRow = {
   registration_url: string;
   registration_closes_on: string | null;
   registration_status: string | null;
+  registration_deadline_state?: string | null;
   registration_checked_at?: string | null;
   dancer_cap: number | null;
   schools: { name: string; slug: string } | { name: string; slug: string }[] | null;
@@ -87,8 +89,10 @@ export async function generateMetadata({ params }: PageProps<"/feis/[id]">): Pro
 
 export default async function FeisDetailPage({ params }: PageProps<"/feis/[id]">) {
   const { id } = await params;
-  const feis = await getFeis(id);
-  if (!feis) notFound();
+  const rawFeis = await getFeis(id);
+  if (!rawFeis) notFound();
+  const supabase = await createClient();
+  const [feis] = await attachDeadlineStates(supabase, [rawFeis]);
   const host = hostOf(feis);
   const today = new Date().toISOString().slice(0, 10);
   const hasEnded = feis.ends_on < today;
@@ -97,7 +101,6 @@ export default async function FeisDetailPage({ params }: PageProps<"/feis/[id]">
   // Other upcoming feiseanna in the same state, for families nearby.
   let nearby: FeisRow[] = [];
   if (state) {
-    const supabase = await createClient();
     const { data } = await supabase
       .from("feis_events")
       .select("id, name, starts_on, ends_on, venue_name, city, region, country, registration_url, registration_closes_on, registration_status, dancer_cap, schools(name, slug)")
@@ -106,7 +109,10 @@ export default async function FeisDetailPage({ params }: PageProps<"/feis/[id]">
       .neq("id", feis.id)
       .order("starts_on")
       .limit(200);
-    nearby = ((data ?? []) as FeisRow[]).filter((e) => stateOf(e.region)?.slug === state.slug).slice(0, 5);
+    nearby = await attachDeadlineStates(
+      supabase,
+      ((data ?? []) as FeisRow[]).filter((e) => stateOf(e.region)?.slug === state.slug).slice(0, 5),
+    );
   }
 
   const eventJsonLd = {

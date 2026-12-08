@@ -8,6 +8,7 @@ import { SITE_URL } from "@/lib/site";
 import { statesWithCounts } from "@/lib/states";
 import { JsonLd } from "@/components/json-ld";
 import { FeisRegistrationStatus } from "@/components/feis-registration-status";
+import { attachDeadlineStates } from "@/lib/feis-deadline";
 
 export const metadata: Metadata = {
   title: "Feis Schedule and Calendar 2027: Upcoming Irish Dance Competitions, Dates and Registration Status",
@@ -55,7 +56,8 @@ export default async function FeisPage({ searchParams }: PageProps<"/feis">) {
     query = query.gte("starts_on", from);
   }
   const { data } = await query;
-  const events = region ? (data ?? []).filter((e) => regionMatches(e.region, region)) : (data ?? []);
+  const listed = region ? (data ?? []).filter((e) => regionMatches(e.region, region)) : (data ?? []);
+  const events = await attachDeadlineStates(supabase, listed);
   const hasFilter = Boolean(q || region || from);
 
   // Orientation paragraph counts (Step 0, A3): rendered from the live

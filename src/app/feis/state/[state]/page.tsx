@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { findState, stateMatches, statesWithCounts } from "@/lib/states";
 import { FeisRegistrationStatus } from "@/components/feis-registration-status";
+import { attachDeadlineStates } from "@/lib/feis-deadline";
 
 function formatRange(start: string, end: string) {
   const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" };
@@ -24,6 +25,7 @@ type FeisRow = {
   registration_url: string;
   registration_closes_on: string | null;
   registration_status: string | null;
+  registration_deadline_state?: string | null;
   dancer_cap: number | null;
 };
 
@@ -39,7 +41,7 @@ async function feiseannaInState(stateSlug: string) {
     .gte("ends_on", today)
     .order("starts_on")
     .limit(200);
-  const all = (data ?? []) as FeisRow[];
+  const all = await attachDeadlineStates(supabase, (data ?? []) as FeisRow[]);
   return { state, events: all.filter((e) => stateMatches(e.region, state)), all };
 }
 

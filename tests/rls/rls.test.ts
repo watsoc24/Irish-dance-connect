@@ -921,6 +921,91 @@ describe("feis calendar", () => {
   });
 });
 
+describe("feis registration deadline state", () => {
+  // The deadline columns are written only from the SQL Editor (no app
+  // role holds a grant on them), so these run as the table owner to
+  // test the schema constraints themselves, each in a rolled-back
+  // transaction.
+  async function asOwner<T>(fn: (q: Q) => Promise<T>): Promise<T> {
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      return await fn(async (sql, params) => (await c.query(sql, params)).rows);
+    } finally {
+      await c.query("rollback");
+      c.release();
+    }
+  }
+
+  it("a new feis starts in the not_verified deadline state", async () => {
+    const rows = await asOwner((q) =>
+      q(
+        `insert into public.feis_events (name, starts_on, ends_on, city, country, registration_url)
+         values ('Deadline Test Feis', '2027-06-05', '2027-06-05', 'B', 'US', 'https://x.test')
+         returning registration_deadline_state`,
+      ),
+    );
+    expect(rows).toEqual([{ registration_deadline_state: "not_verified" }]);
+  });
+
+  it("a closing date is stored with the verified state and its source", async () => {
+    const rows = await asOwner((q) =>
+      q(
+        `insert into public.feis_events
+           (name, starts_on, ends_on, city, country, registration_url, registration_closes_on, registration_deadline_state, registration_source)
+         values ('Deadline Test Feis', '2027-06-05', '2027-06-05', 'B', 'US', 'https://x.test', '2027-05-01', 'verified', 'FeisWeb')
+         returning registration_deadline_state, registration_closes_on::text as registration_closes_on`,
+      ),
+    );
+    expect(rows).toEqual([{ registration_deadline_state: "verified", registration_closes_on: "2027-05-01" }]);
+  });
+
+  it("a closing date without the verified state violates the deadline constraint", async () => {
+    await expect(
+      asOwner((q) =>
+        q(
+          `insert into public.feis_events (name, starts_on, ends_on, city, country, registration_url, registration_closes_on)
+           values ('Deadline Test Feis', '2027-06-05', '2027-06-05', 'B', 'US', 'https://x.test', '2027-05-01')`,
+        ),
+      ),
+    ).rejects.toThrow(/violates check constraint/);
+  });
+
+  it("the verified state without a closing date violates the deadline constraint", async () => {
+    await expect(
+      asOwner((q) =>
+        q(
+          `insert into public.feis_events (name, starts_on, ends_on, city, country, registration_url, registration_deadline_state)
+           values ('Deadline Test Feis', '2027-06-05', '2027-06-05', 'B', 'US', 'https://x.test', 'verified')`,
+        ),
+      ),
+    ).rejects.toThrow(/violates check constraint/);
+  });
+
+  it("the not_published state cannot carry a closing date", async () => {
+    await expect(
+      asOwner((q) =>
+        q(
+          `insert into public.feis_events
+             (name, starts_on, ends_on, city, country, registration_url, registration_closes_on, registration_deadline_state)
+           values ('Deadline Test Feis', '2027-06-05', '2027-06-05', 'B', 'US', 'https://x.test', '2027-05-01', 'not_published')`,
+        ),
+      ),
+    ).rejects.toThrow(/violates check constraint/);
+  });
+
+  it("an unknown deadline state is rejected", async () => {
+    await expect(
+      asOwner((q) =>
+        q(
+          `insert into public.feis_events (name, starts_on, ends_on, city, country, registration_url, registration_deadline_state)
+           values ('Deadline Test Feis', '2027-06-05', '2027-06-05', 'B', 'US', 'https://x.test', 'whenever')`,
+        ),
+      ),
+    ).rejects.toThrow(/violates check constraint/);
+  });
+});
+
 describe("school choreography (staff-only)", () => {
   it("anonymous visitors cannot read any choreography", async () => {
     await expect(as("anon", (q) => q("select * from public.school_choreography"))).rejects.toThrow(DENIED);
