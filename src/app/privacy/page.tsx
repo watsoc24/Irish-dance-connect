@@ -4,7 +4,7 @@ export default function PrivacyPage() {
   return (
     <article className="space-y-4 text-gray-800">
       <h1 className="page-title">Privacy notice</h1>
-      <p>Last updated: December 7, 2026</p>
+      <p>Last updated: December 8, 2026</p>
       <p>
         Irish Dance Connect is operated by Sevenfold Holdings LLC, an Ohio limited liability company. Contact:
         hello@irishdanceconnect.com
@@ -39,6 +39,11 @@ export default function PrivacyPage() {
           details from Stripe.
         </li>
         <li>Short-lived, hashed network identifiers used only to prevent abuse (rate limiting).</li>
+        <li>
+          Daily counts of how many times each school profile is viewed and appears in directory results, kept as
+          totals per school. These counts do not say who viewed a page: for these counts we do not store your
+          identity, IP address, or browser details.
+        </li>
       </ul>
       <h2 className="font-semibold">How we use what we collect</h2>
       <p>
@@ -60,6 +65,9 @@ export default function PrivacyPage() {
         <li>
           A school inquiry is visible to you and to the admins of the school you sent it to. We may also send it to
           the school&apos;s public email address, and the school keeps the copy it receives.
+        </li>
+        <li>
+          A school can see the daily totals for its own profile. The totals do not identify any visitor.
         </li>
         <li>Dancer profiles are visible only to the parent or guardian who created them.</li>
       </ul>
