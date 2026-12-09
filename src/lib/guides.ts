@@ -15,6 +15,8 @@ export interface GuideSection {
   bullets?: string[];
   /** Render bullets as a tick-off checklist instead of a plain list. */
   checklist?: boolean;
+  /** Render the section boxed as a sidebar, set apart from the body. */
+  sidebar?: boolean;
 }
 
 export interface GuideLink {
@@ -258,6 +260,79 @@ export const GUIDES: Guide[] = [
       { href: "/guides/first-feis", label: "Your first feis: a parent's guide" },
       { href: "/guides/feis-day-checklist", label: "Feis day checklist: what to pack" },
       { href: "/practice", label: "Feis tempos and practice music" },
+      { href: "/feis", label: "Find an upcoming feis" },
+    ],
+  },
+  {
+    slug: "after-the-oireachtas",
+    title: "After the Oireachtas: Results, Recalls, and What Qualifying Actually Means",
+    description:
+      "At an Oireachtas, dancers receive marks and no comments: there are no adjudicator notes to read, no written explanation of any score. That makes the teacher the interpretation layer.",
+    intro: [
+      "The Oireachtas weekend ends fast, and the first thing to do with the result is not to analyse it. It is to take it to the person who built the dancing that produced it.",
+    ],
+    sections: [
+      {
+        heading: "Start with your teacher",
+        paragraphs: [
+          "Start with your teacher, and understand why the teacher comes first at a major specifically. At an Oireachtas, dancers receive marks and no comments: there are no adjudicator notes to read, no written explanation of any score. That makes the teacher the interpretation layer, with one limit stated honestly: your teacher may not have seen the rounds themselves. At a major, a school's dancers are spread across stages and competitions, and a teacher catches some rounds and misses others. What the teacher brings is not an eyewitness account; it is knowledge of your dancer's dancing, knowledge of the standard at that level, and the ability to read the pattern in the marks against both. That is what turns marks into work-ons, and no one else in your dancer's life can do it. This conversation is a normal part of the weeks after an Oireachtas, and teachers expect it. Arrive with the marks sheet, where your school provides one, and ask three questions. Where did the panel cluster, and where did it split? Which round scored strongest, and which round cost us? And what are the two or three things we work on next? Leave with those work-ons named, in the teacher's words. Everything else in this article exists to support that conversation, because marks alone do not turn themselves into a list of things to fix.",
+        ],
+      },
+      {
+        heading: "Read the marks properly",
+        paragraphs: [
+          "Then read the marks properly, knowing what they can and cannot tell you. The marks show where the day was strong or weak; they do not say why, which is the teacher's part above. Start with context, not the final number: how large was the field, where was the recall line, and how far away was your dancer in points? A dancer a handful of points below the recall line in a field of eighty had a different day from the same placement in a field of twenty, and neither is a verdict on a dancer. Read round by round rather than as a total: the heavy shoe round against the light round, the set round against both. A dancer whose marks climbed through the day was solving problems on stage; a dancer whose best round was the first, or whose set round let them down, has a different work-on in each case. Then read judge by judge: where did the panel cluster tightly, which is the day agreeing with itself, and where did it split, with one judge consistently higher or lower than the rest? A split panel is information about taste and viewpoint, not an error to be angry about, and a tight cluster around a weak round is the sheet's clearest sentence. Hold the whole reading at that level, pattern rather than explanation, and take the patterns to the teacher conversation if it has not happened yet.",
+        ],
+      },
+      {
+        heading: "Watch the dancing back",
+        paragraphs: [
+          "Then watch the dancing back. Majors are streamed and recorded (Feis TV carries them), and the recording is the one piece of evidence that belongs entirely to the family: the rounds themselves, watchable at home, at kitchen table speed, as often as a dancer can stand. Watch with the marks sheet beside you and the teacher's work-ons in mind, and let the dancer lead the watching; they know where it felt wrong before you can see where it looked wrong. The assessment now has three legs, and a family should know what each can carry: the marks pattern says where, not why; the teacher interprets, without having necessarily seen the rounds; and the video shows the rounds directly, without telling you how judges weighed what you are seeing. Together they are enough. Separately, each one misleads somebody.",
+          "End the watch-back with the dancer's own two questions, which no sheet can answer. Did you look like you belonged? Did you feel like you belonged? Belonging is a real dimension of a major, and the video is where a family can judge it honestly: presence, composure, whether the dancer looked at home on that stage in that field, or looked like a visitor to it. A dancer who belonged and placed modestly is building toward something different from a dancer who placed and never settled, and the work-ons are different too. Ask both questions out loud. The answers belong in the teacher conversation as much as any mark does.",
+        ],
+      },
+      {
+        heading: "Comments belong to regular feiseanna",
+        paragraphs: [
+          "One distinction worth fixing in your mind, because families blur it: comments belong to regular feiseanna, where judges often do write them with the marks. At majors there are none. So the comment reading skill, and it is a real one (one judge's phrase is an opinion; the same theme across several judges' comments is a finding), is a feis skill, and the spring feiseanna below are where your family will use it.",
+        ],
+      },
+      {
+        heading: "What a recall is",
+        paragraphs: [
+          "What a recall is, for families new to it. In the championship competitions, dancers perform their first rounds, and the judges recall a portion of the field to dance again in the final round. A recall means your dancer was called back, and recalls are how the final placements are decided, so being recalled is already an achievement with its own standing. A dancer who is not recalled has a complete result in the first rounds, not an unfinished one.",
+        ],
+      },
+      {
+        heading: "What qualifying means",
+        paragraphs: [
+          "What qualifying means. Dancers who meet the qualification standard at their regional Oireachtas qualify for the North American national championships the following summer. Qualifying is an invitation, not an obligation: families decide, with their school, whether to go, and qualification is earned fresh each year and does not carry forward. If your dancer qualified, the preparation decisions are spring decisions.",
+        ],
+      },
+      {
+        heading: "Turn the assessment into practice",
+        paragraphs: [
+          "Then turn the assessment into practice. The teacher's work-ons become the winter's priorities, and they divide naturally: the technical item goes into class and drilling, the presentation item goes into show season, where performance is the whole job, and the stamina or consistency item shows itself at feiseanna. That makes the first spring feis something more useful than a fresh start: it is the first check on whether the work-ons moved, and it brings something the Oireachtas could not. A feis usually comes with judges' comments, so for the first time since the autumn the themes arrive in words, not just in mark patterns. Enter it with the work-on list in hand, read its marks against the Oireachtas sheet, and read its comments for the themes: are the judges naming what the teacher has been fixing? That comparison, a major's marks read by pattern and a feis's marks read with comments, is how a family learns to read results like a teacher does.",
+        ],
+      },
+      {
+        heading: "Rest before any of it bites",
+        paragraphs: [
+          "And rest before any of it bites. An Oireachtas is a peak, and peaks are followed by a genuine down period, not by doubling the drilling while the result is fresh. Take days of no heavy drilling after the weekend: sleep, light movement, school and family life at normal speed. Look after the body's working parts in the way dancers' families learn to: feet, ankles, and shins take the Irish dance load, and the week after a peak is when tired legs complain loudest. Warmth, rest, and easy walking serve most of it; pain that persists, sharpens, or changes how a dancer moves is not a training matter and goes to a medical professional, plainly and promptly. The mental reset matters as much: a result, good or bad, gets a few days to be a feeling before it becomes a programme. The rebuild into show season is short and joyful by design, and dancers come back to it better for having stopped first.",
+        ],
+      },
+      {
+        heading: "Irish Points, in plain language",
+        sidebar: true,
+        paragraphs: [
+          "Championship results are not decided by adding up the judges' raw marks. Each judge ranks the dancers from their own marks, and each judge's ranking is converted into Irish Points on a fixed scale: 100 points for a judge's first place, 75 for second, 65 for third, 60 for fourth, then 56, 53, 50, and descending steps down to 1 point at fiftieth. The points from every judge are then added together, and the highest total wins. Where dancers tie on a judge's ranking, the tied dancers split the points for the places they occupy: two dancers tied for second each receive 70, the average of 75 and 65.",
+          "Why this matters to a parent reading a results sheet: the top of the scale is top-heavy. The gap between a judge's first and second is 25 points, so a small difference in raw marks at the very top swings a large number of points. Lower down, the scale compresses: from about thirteenth place the steps are a single point at a time, so dancers sit close together and one place can turn on a fraction. That is why two dancers a place apart may have been nearly identical on the day, why panels that split can move a result a long way, and why one placement, read alone, is the least informative number on the sheet.",
+        ],
+      },
+    ],
+    related: [
+      { href: "/guides/how-irish-dance-scoring-works", label: "How Irish dance scoring works" },
+      { href: "/guides/first-feis", label: "Your first feis: a parent's guide" },
       { href: "/feis", label: "Find an upcoming feis" },
     ],
   },

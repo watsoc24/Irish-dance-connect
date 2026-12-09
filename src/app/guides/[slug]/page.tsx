@@ -60,7 +60,7 @@ export default async function GuidePage({ params }: PageProps<"/guides/[slug]">)
       </div>
 
       {guide.sections.map((section) => (
-        <section key={section.heading} className="space-y-3">
+        <section key={section.heading} className={section.sidebar ? "card space-y-3" : "space-y-3"}>
           <h2 className="text-xl font-bold">{section.heading}</h2>
           {section.paragraphs?.map((p) => (
             <p key={p.slice(0, 32)} className="text-gray-700">
