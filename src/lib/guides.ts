@@ -227,7 +227,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Step three: Irish points",
         paragraphs: [
-          "Irish points reward the top places generously and then taper. The top of the table is fixed: first place earns 100 points, second 75, third 60, fourth 50, fifth 47, sixth 45, seventh 43, eighth 41, ninth 39, tenth 37, and eleventh 35. After that the points step down by smaller amounts, reaching a single point deep in the field. The full table is published by the CLRG.",
+          "Irish points reward the top places generously and then taper. The top of the table is fixed: first place earns 100 points, second 75, third 65, fourth 60, fifth 56, sixth 53, seventh 50, eighth 47, ninth 45, tenth 43, eleventh 41, and twelfth 39. After that the points step down by single points to 1 point at fiftieth, with none beyond fiftieth. The full table is published by the CLRG.",
           "A dancer's overall championship result is the total of their Irish points across the rounds. Adding points rather than marks means a first place in one round (100 points) outweighs small mark differences in another, which is why overall results sometimes surprise families who were adding up marks at the table.",
           "When dancers tie on marks, they share the tied place, and the points for the places they cover are combined and shared between them.",
         ],
@@ -257,6 +257,10 @@ export const GUIDES: Guide[] = [
       },
     ],
     related: [
+      {
+        href: "/guides/after-the-oireachtas",
+        label: "After the Oireachtas: Results, Recalls, and What Qualifying Actually Means",
+      },
       { href: "/guides/first-feis", label: "Your first feis: a parent's guide" },
       { href: "/guides/feis-day-checklist", label: "Feis day checklist: what to pack" },
       { href: "/practice", label: "Feis tempos and practice music" },
